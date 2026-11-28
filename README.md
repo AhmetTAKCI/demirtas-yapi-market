@@ -107,6 +107,16 @@ Next.js runtime) dahil edilmez. Yazım anında bunu düzelten yeni bir kararlı
 Prisma sürümü yoktu; bu yüzden riski kabul edip not düşmeyi, deneysel/aday
 sürümlere geçmeye tercih ettik.
 
+### Stok (Modül 03, `src/server/stock/stock-service.ts`)
+- Stok miktarı hiçbir yerde sütun olarak tutulmaz; `bakiye = depoya girenler − depodan çıkanlar`
+  formülüyle hareketlerden hesaplanır. Aynı formüle tarih filtresi eklenerek
+  `/stok?tarih=YYYY-AA-GG` geçmiş bir günün durumunu gösterir.
+- Transfer tek işlemde iki harekettir (çıkış + giriş); yarım kalan transfer oluşamaz.
+- Sayımda kullanıcı farkı değil, **saydığı miktarı** girer; sistem farkı kendisi yazar.
+- Çıkış ve transferler `SERIALIZABLE` yalıtımda çalışır: aynı anda iki çıkış
+  aynı stoğu harcayamaz, çakışan istek 409 ile "tekrar deneyin" alır.
+- Miktarlar istemciden metin olarak alınır ("12,5" dahil) ve doğrudan Decimal'e çevrilir.
+
 ## Bilinen varsayımlar (brif netleştirmediği için)
 
 - **Yaşlandırma raporu**: vadesi henüz gelmemiş (gecikme < 0) kayıtlar
@@ -124,7 +134,7 @@ sürümlere geçmeye tercih ettik.
 |---|---|
 | 01 — Altyapı, kullanıcılar, güvenlik | Çekirdek tamam (auth, RBAC, audit log, CSRF, giriş ekranı, seed) |
 | 02 — Cari hesaplar | Şema + yaşlandırma hesap motoru tamam; ekranlar ve API rotaları sırada |
-| 03 — Stok ve depolar | Şema + birim dönüşüm motoru tamam; ekranlar ve API rotaları sırada |
+| 03 — Stok ve depolar | Tamam: depo bazında bakiye, geçmiş tarihli stok görünümü, mal girişi, depolar arası transfer, sayım düzeltmesi, kritik stok uyarısı, ürün kartı, hareket geçmişi. Negatif stok engelli (Serializable işlem). |
 | 04 — Sipariş→İrsaliye→Fatura→Tahsilat (KRİTİK) | Şema + KDV/iskonto hesap motoru ve testleri tamam; akışın kendisi (API/ekran) sırada |
 | 05 — e-Fatura (UBL-TR) | Planlandı |
 | 06 — Eski veri aktarımı (KRİTİK) | Şema (idempotent `ImportBatch`/`ImportRow`) hazır; Excel okuma/eşleme kodu sırada |

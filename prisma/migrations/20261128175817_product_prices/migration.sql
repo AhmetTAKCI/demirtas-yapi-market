@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "Product" ADD COLUMN     "costPrice" DECIMAL(14,4) NOT NULL DEFAULT 0,
+ADD COLUMN     "listPrice" DECIMAL(14,4) NOT NULL DEFAULT 0;

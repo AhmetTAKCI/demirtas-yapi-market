@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { INPUT_CLASS } from "@/components/ui";
 
 // Rol -> girişten sonra yönlendirilecek varsayılan sayfa. Kullanıcı belirli
 // bir sayfaya gitmeye çalışıp login'e düştüyse (redirectTo parametresi) o
@@ -12,12 +13,6 @@ const DEFAULT_ROUTE_BY_ROLE: Record<string, string> = {
   DEPO: "/stok",
   SATISCI: "/siparisler",
 };
-
-// Metin ve arka plan rengini açıkça veriyoruz: globals.css, işletim sistemi
-// koyu temadayken gövde yazı rengini açık griye çeviriyor; input bu rengi
-// miras alınca beyaz kutu içinde yazılan metin görünmez oluyordu.
-const INPUT_CLASS =
-  "mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500";
 
 export function LoginForm() {
   const router = useRouter();
@@ -69,7 +64,7 @@ export function LoginForm() {
           autoComplete="username"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className={INPUT_CLASS}
+          className={`mt-1 ${INPUT_CLASS}`}
         />
       </div>
       <div>
@@ -83,7 +78,7 @@ export function LoginForm() {
           autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          className={INPUT_CLASS}
+          className={`mt-1 ${INPUT_CLASS}`}
         />
       </div>
 

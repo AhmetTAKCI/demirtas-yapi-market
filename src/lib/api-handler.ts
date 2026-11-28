@@ -10,7 +10,8 @@
 // olarak herkese açık" bir davranış yoktur (fail-closed).
 import "server-only";
 import { ZodError } from "zod";
-import type { Role } from "@/generated/prisma/client";
+import { Prisma, type Role } from "@/generated/prisma/client";
+import { BusinessRuleError } from "@/lib/errors";
 import { requireRole, type AuthError } from "@/lib/auth/rbac";
 import { isSameOriginRequest, csrfRejectedResponse } from "@/lib/security/csrf";
 import type { SessionPayload } from "@/lib/auth/session";
@@ -32,6 +33,26 @@ export function withApi(allowedRoles: Role[], handler: Handler) {
     } catch (error) {
       if (isAuthError(error)) {
         return Response.json({ error: error.message }, { status: error.status });
+      }
+      if (error instanceof BusinessRuleError) {
+        return Response.json({ error: error.message }, { status: error.status });
+      }
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        // P2034: Serializable işlemde eşzamanlı çakışma (iki kişi aynı anda
+        // aynı stoğu değiştirdi); veritabanı birini geri aldı.
+        if (error.code === "P2034") {
+          return Response.json(
+            { error: "Aynı kayıt üzerinde eşzamanlı bir işlem yapıldı, lütfen tekrar deneyin." },
+            { status: 409 },
+          );
+        }
+        // P2002: benzersiz alan ihlali (örn. aynı ürün kodu ikinci kez).
+        if (error.code === "P2002") {
+          return Response.json(
+            { error: "Bu kayıt zaten mevcut (benzersiz alan tekrar edildi)." },
+            { status: 409 },
+          );
+        }
       }
       if (error instanceof ZodError) {
         // Zod hataları, kullanıcı girdisinin hangi alanında ne sorun
