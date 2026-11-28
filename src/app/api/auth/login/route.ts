@@ -29,7 +29,18 @@ export async function POST(request: Request) {
 
   const { email, password } = parsed.data;
 
-  const user = await db.user.findUnique({ where: { email } });
+  // Veritabanı kapalıysa genel bir 500 yerine ne olduğunu söyleyen bir
+  // mesaj dönüyoruz; aksi halde kullanıcı bunu "yanlış parola" sanıyor.
+  let user;
+  try {
+    user = await db.user.findUnique({ where: { email } });
+  } catch (error) {
+    console.error("[login] veritabanı hatası:", error);
+    return Response.json(
+      { error: "Veritabanına ulaşılamıyor. Sunucu yöneticisine haber verin." },
+      { status: 503 },
+    );
+  }
 
   // Kullanıcı bulunamadıysa VE yanlış parola durumunda AYNI genel mesajı
   // döndürüyoruz ("e-posta veya parola hatalı"); farklı mesajlar
