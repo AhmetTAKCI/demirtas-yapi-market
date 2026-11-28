@@ -11,6 +11,7 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, Role } from "../src/generated/prisma/client";
 import { hashPassword } from "../src/lib/auth/password";
+import { normalizeEmail } from "../src/lib/auth/email";
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const db = new PrismaClient({ adapter });
@@ -37,10 +38,12 @@ async function main() {
   const passwordHash = await hashPassword(DEMO_PASSWORD);
 
   for (const user of DEMO_USERS) {
+    // Girişte kullanılan normalleştirmenin aynısı: kayıt ve arama aynı biçimde olmalı.
+    const email = normalizeEmail(user.email);
     await db.user.upsert({
-      where: { email: user.email },
+      where: { email },
       update: {}, // Zaten varsa dokunma — seed script'i tekrar çalıştırmak güvenli.
-      create: { ...user, passwordHash },
+      create: { ...user, email, passwordHash },
     });
   }
 

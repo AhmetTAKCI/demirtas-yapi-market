@@ -19,6 +19,7 @@ export function LoginForm() {
   const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -62,6 +63,10 @@ export function LoginForm() {
           type="email"
           required
           autoComplete="username"
+          // Telefon klavyelerinin ilk harfi büyütmesini ve otomatik düzeltmeyi kapatır.
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           className={`mt-1 ${INPUT_CLASS}`}
@@ -71,15 +76,30 @@ export function LoginForm() {
         <label htmlFor="password" className="block text-sm font-medium text-slate-700">
           Parola
         </label>
-        <input
-          id="password"
-          type="password"
-          required
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className={`mt-1 ${INPUT_CLASS}`}
-        />
+        {/* "Göster" düğmesi: parola büyük/küçük harfe duyarlıdır; kullanıcı ne
+            yazdığını görebilirse "Demo" yerine "demo" yazdığını fark eder. */}
+        <div className="relative mt-1">
+          <input
+            id="password"
+            type={showPassword ? "text" : "password"}
+            required
+            autoComplete="current-password"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className={`${INPUT_CLASS} pr-20`}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((v) => !v)}
+            aria-pressed={showPassword}
+            className="absolute inset-y-0 right-0 px-3 text-xs font-medium text-slate-600 hover:text-slate-900"
+          >
+            {showPassword ? "Gizle" : "Göster"}
+          </button>
+        </div>
       </div>
 
       {error && (

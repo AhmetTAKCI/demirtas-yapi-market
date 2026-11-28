@@ -4,12 +4,19 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { verifyPassword } from "@/lib/auth/password";
+import { normalizeEmail } from "@/lib/auth/email";
 import { createSession } from "@/lib/auth/session";
 import { writeAuditLog } from "@/lib/audit";
 import { isSameOriginRequest, csrfRejectedResponse } from "@/lib/security/csrf";
 
 const loginSchema = z.object({
-  email: z.string().email("Geçerli bir e-posta adresi girin."),
+  // Önce normalleştir, sonra doğrula: "Patron@..." ve "PATRON@DEMİRTAS..."
+  // da kayıtlı küçük harfli adresle eşleşsin. Parolaya DOKUNULMAZ; parolalar
+  // büyük/küçük harfe duyarlıdır.
+  email: z
+    .string()
+    .transform(normalizeEmail)
+    .pipe(z.string().email("Geçerli bir e-posta adresi girin.")),
   password: z.string().min(1, "Parola boş olamaz."),
 });
 
