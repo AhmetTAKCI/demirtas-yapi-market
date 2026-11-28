@@ -13,7 +13,31 @@ export const UNIT_LABELS: Record<string, string> = {
   TON: "ton",
   ADET: "adet",
   METRE: "metre",
+  M2: "m²",
+  KOVA: "kova",
+  KUTU: "kutu",
+  PAKET: "paket",
+  RULO: "rulo",
+  BOY: "boy",
+  MAKARA: "makara",
 };
+
+/** Para gösterimi: 1.234,50 (her zaman 2 ondalık). Hesaplamada KULLANILMAZ. */
+export function formatMoney(value: { toString(): string } | number): string {
+  return Number(value.toString()).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/** Cari bakiyesi: mutlak değer + (B) borçlu / (A) alacaklı — ekstre teamülü. */
+export function formatBalance(value: { toString(): string }, currency = "TRY"): string {
+  const n = Number(value.toString());
+  const symbol = currency === "EUR" ? "€" : "₺";
+  if (n === 0) return `0,00 ${symbol}`;
+  return `${formatMoney(Math.abs(n))} ${symbol} ${n > 0 ? "(B)" : "(A)"}`;
+}
+
+export function formatDate(value: Date | null | undefined): string {
+  return value ? value.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : "—";
+}
 
 // Ekranda gösterim için Türkçe sayı biçimi (1.234,5). Hesaplamada
 // KULLANILMAZ; hesaplar her zaman Decimal ile yapılır.

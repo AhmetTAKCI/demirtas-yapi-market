@@ -16,20 +16,25 @@ import { requireRole, type AuthError } from "@/lib/auth/rbac";
 import { isSameOriginRequest, csrfRejectedResponse } from "@/lib/security/csrf";
 import type { SessionPayload } from "@/lib/auth/session";
 
-type Handler = (
+type Params = Record<string, string>;
+
+type Handler<P extends Params> = (
   request: Request,
-  context: { session: SessionPayload },
+  context: { session: SessionPayload; params: P },
 ) => Promise<Response>;
 
-export function withApi(allowedRoles: Role[], handler: Handler) {
-  return async (request: Request): Promise<Response> => {
+// Next.js dinamik rotalarda (/api/parties/[id]) ikinci argüman olarak
+// { params: Promise<{ id: string }> } verir; burada çözüp handler'a iletiyoruz.
+export function withApi<P extends Params = Params>(allowedRoles: Role[], handler: Handler<P>) {
+  return async (request: Request, routeContext?: { params: Promise<P> }): Promise<Response> => {
     if (!isSameOriginRequest(request)) {
       return csrfRejectedResponse();
     }
 
     try {
       const session = await requireRole(allowedRoles);
-      return await handler(request, { session });
+      const params = (await routeContext?.params) ?? ({} as P);
+      return await handler(request, { session, params });
     } catch (error) {
       if (isAuthError(error)) {
         return Response.json({ error: error.message }, { status: error.status });

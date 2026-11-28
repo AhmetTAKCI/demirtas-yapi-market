@@ -116,6 +116,47 @@ Bu üç dosya **saf (pure) fonksiyonlardır** (veritabanına dokunmaz), bu da
   aynı stoğu harcayamaz, çakışan istek 409 ile "tekrar deneyin" alır.
 - Miktarlar istemciden metin olarak alınır ("12,5" dahil) ve doğrudan Decimal'e çevrilir.
 
+### Cari hesaplar (Modül 02)
+
+Ekranlar: `/cari` (liste), `/cari/{id}` (kart, ekstre, düzenleme), `/cari/yeni`,
+`/cari/yaslandirma`. Hesap kuralları `src/server/calc/ledger.ts` içinde saf
+fonksiyonlardır ve testlidir; veri toplama `src/server/cari/cari-service.ts`'tedir.
+
+- **İşaret kuralı:** bakiye + ise cari bize borçlu, − ise biz borçluyuz.
+  Ekranda ve ekstrede teamüle uygun olarak mutlak değer + **(B)**/**(A)** yazılır.
+- **"Vadesi geçen alacaklar tek tıkla"** (brifin başarı ölçütü): cari listesinin
+  sağ üstündeki kırmızı düğme, vadesi geçen tutara göre sıralı listeyi açar.
+- **Yaşlandırma:** tahsilatlar en eski vadeli borcu kapatır (FIFO); kalan açık
+  kalemler kendi vade tarihlerine göre 0–30 / 31–60 / 61–90 / 90+ dilimlerine girer.
+  Açılış bakiyelerinin vadesi Excel'deki "Son İşlem Tarihi"dir; bu yüzden
+  aktarılan alacakların neredeyse tamamı bugün 90+ dilimindedir (veri bu).
+- **Risk limiti:** riske giren tutar = carinin borcu + faturalanmamış açık
+  siparişler. `orderNeedsRiskApproval()` Modül 04'te sipariş kaydında çağrılır;
+  limiti aşan sipariş patron onayına düşer. Limit boşsa kontrol yoktur, 0 ise
+  ("Peşin çalış") vadeli her sipariş onaya düşer. **Risk limiti ve sipariş
+  blokesini yalnız patron değiştirebilir** (sunucuda zorlanır; muhasebe 403 alır).
+- **Dövizli cari ve kur farkı:** TCMB kuru `src/server/fx/tcmb.ts` ile otomatik
+  çekilir. Önce veritabanına bakılır; yoksa TCMB'den alınıp saklanır. Ayrıca
+  günlük zamanlanmış görev (`/api/cron/exchange-rates`, `CRON_SECRET` ile
+  korumalı) ve ekranda elle "Kuru TCMB'den güncelle" düğmesi vardır. Hafta sonu
+  ve tatilde TCMB dosya yayınlamaz (404); önceki iş gününe dönülür. Değerlemede
+  **döviz alış kuru** kullanılır (VUK uygulaması). Kur farkı = bakiyenin bugünkü
+  kurla TL karşılığı − her hareketin kendi tarihindeki kurla TL karşılığı;
+  gelir mi gider mi olduğu ekranda yazılır. Örnek (gerçek veri): Kılıç Yapı
+  Market'e 5.453,65 € borcumuz var. 31.12.2025 kuruyla (50,2859) TL karşılığı
+  274.241,70 ₺, bugünkü kurla (55,5058) 302.709,21 ₺; aradaki 28.467,51 ₺ kur
+  farkı aleyhimize (gider).
+- **PDF ekstre:** `pdfkit` ile sunucuda üretilir, DejaVu Sans fontu gömülüdür
+  (standart PDF fontları ş/ğ/ı/İ içermez). Devreden bakiye, yürüyen bakiye, her
+  sayfada tekrarlanan başlık, sayfa numarası ve mutabakat notu içerir.
+- **Yeni veri katı doğrulanır:** aktarımın aksine elle girilen VKN/TCKN kontrol
+  hanesi tutmazsa kaydedilmez (e-Fatura geçerli vergi numarası ister). Aynı
+  VKN ikinci kez açılamaz, hareketi olan carinin para birimi ve cari kodu
+  değiştirilemez. UTF-8 dışı kodlamayla gelen bozuk metin (�) reddedilir.
+- **Tarih kuralı:** iş tarihleri (işlem, vade, kur günü) takvim günüdür ve UTC
+  gece yarısı olarak saklanır; "bugün" İstanbul saatine göre hesaplanır
+  (`istanbulToday`). Böylece sunucu UTC'de çalışsa da gün kaymaz.
+
 ### Veri aktarımı (Modül 06, `src/server/import/`)
 
 Kaynak: `data/demirtas_eski_kayitlar.xlsx` (312 cari, 498 ürün). İki yoldan
@@ -221,7 +262,7 @@ riski); yalnızca güncellenir.
 | Modül | Durum |
 |---|---|
 | 01 — Altyapı, kullanıcılar, güvenlik | Çekirdek tamam (auth, RBAC, audit log, CSRF, giriş ekranı, seed) |
-| 02 — Cari hesaplar | Şema, yaşlandırma hesap motoru ve 290 carinin açılış bakiyeleriyle aktarımı tamam; cari ekranları, ekstre, risk onayı ve TCMB kuru sırada |
+| 02 — Cari hesaplar | Tamam: cari listesi (arama, süzgeç, "vadesi geçenler tek tık"), cari kartı ekleme/düzenleme, hareketler ve PDF ekstre, yaşlandırma raporu, risk limiti hesabı, TCMB'den otomatik EUR kuru ve kur farkı. Risk aşımında sipariş onay akışının kendisi Modül 04'te. |
 | 03 — Stok ve depolar | Tamam: depo bazında bakiye, geçmiş tarihli stok görünümü, mal girişi, depolar arası transfer, sayım düzeltmesi, kritik stok uyarısı, ürün kartı, hareket geçmişi. Negatif stok engelli (Serializable işlem). |
 | 04 — Sipariş→İrsaliye→Fatura→Tahsilat (KRİTİK) | Şema + KDV/iskonto hesap motoru ve testleri tamam; akışın kendisi (API/ekran) sırada |
 | 05 — e-Fatura (UBL-TR) | Planlandı |
