@@ -25,6 +25,7 @@ docker compose up -d        # yerel Postgres'i ayağa kaldırır
 npm install
 npm run db:migrate          # şemayı veritabanına uygular (ilk çalıştırmada seed de sorar)
 npm run db:seed             # 4 rol için deneme kullanıcısı + depoları oluşturur
+npm run import:legacy       # data/demirtas_eski_kayitlar.xlsx'i aktarır, docs/aktarim-raporu.md'yi yazar
 npm run dev                 # http://localhost:3000
 ```
 
@@ -36,7 +37,13 @@ Deneme kullanıcıları (seed sonrası, parola hepsi için aynı — bkz.
 | Patron | patron@demirtas.local | Demo1234! |
 | Muhasebe | muhasebe@demirtas.local | Demo1234! |
 | Depo | depo@demirtas.local | Demo1234! |
-| Satışçı | satisci@demirtas.local | Demo1234! |
+| Satışçı (Emre Doğan) | satisci@demirtas.local | Demo1234! |
+| Satışçı (Mehmet Kaya) | mehmet.kaya@demirtas.local | Demo1234! |
+| Satışçı (Ahmet Yılmaz) | ahmet.yilmaz@demirtas.local | Demo1234! |
+| Satışçı (Serkan Öztürk) | serkan.ozturk@demirtas.local | Demo1234! |
+
+Satışçı adları eski Excel'in "Satışçı" sütunundan alınmıştır (brif: "sahada 4
+satışçımız çalışıyor"); aktarım her müşteriyi kendi satışçısına bağlar.
 
 ## Komutlar
 
@@ -49,6 +56,7 @@ Deneme kullanıcıları (seed sonrası, parola hepsi için aynı — bkz.
 | `npm test` | Vitest ile otomatik testleri çalıştırır |
 | `npm run db:migrate` | Prisma migration uygular |
 | `npm run db:seed` | Deneme kullanıcıları/depoları oluşturur (tekrar çalıştırmak güvenli — upsert) |
+| `npm run import:legacy [dosya.xlsx]` | Eski Excel'i aktarır ve `docs/aktarim-raporu.md` raporunu yazar (tekrar çalıştırmak güvenli) |
 | `npm run db:studio` | Prisma Studio (veritabanını görsel inceleme) |
 
 ## Mimari kararlar
@@ -66,9 +74,10 @@ modellenmiş durumda. Her modelin üstünde, hangi brif maddesini karşıladığ
   hareketlerle senkron kalmaması yoluyla asla oluşamaz.
 - **Fatura satırları KDV oranını ve tutarları "donmuş" (snapshot) olarak
   saklar.** Ürünün KDV oranı ileride değişse bile geçmiş bir fatura etkilenmez.
-- **Veri aktarımı (`ImportBatch`/`ImportRow`) idempotenttir:** her kaynak
-  satırın bir `sourceRowHash` parmak izi vardır; aynı dosya tekrar aktarılırsa
-  daha önce işlenmiş satırlar atlanır (çoğalma olmaz).
+- **Veri aktarımı tekrar çalıştırılabilir:** kayıtlar doğal anahtarla
+  (cari/stok kodu) upsert edilir, açılış bakiyesi ve açılış stoğu kayıt başına
+  tektir; ayrıca değişmemiş satırlar parmak iziyle tanınıp atlanır
+  (bkz. "Veri aktarımı" bölümü).
 - **Sipariş → irsaliye ilişkisi bire-çok'tur** (kısmi sevkiyat): bir siparişin
   birden fazla irsaliyesi, her irsaliyenin tek bir faturası olabilir.
 
@@ -97,16 +106,6 @@ modellenmiş durumda. Her modelin üstünde, hangi brif maddesini karşıladığ
 Bu üç dosya **saf (pure) fonksiyonlardır** (veritabanına dokunmaz), bu da
 `npm test` ile veritabanı kurmadan hızlıca doğrulanabilmelerini sağlar.
 
-## Bilinen bağımlılık uyarısı
-
-`npm audit`, geliştirme zamanı bağımlılığı olan `prisma` CLI'ın (`@prisma/config`
-üzerinden) kullandığı `effect` paketinde bir ReDoS zafiyeti (GHSA-7589-6fvf-x4pw)
-işaretliyor. Bu paket yalnızca `prisma migrate`/`generate` komutlarını
-çalıştırırken devreye girer; üretimde çalışan uygulama koduna (API rotaları,
-Next.js runtime) dahil edilmez. Yazım anında bunu düzelten yeni bir kararlı
-Prisma sürümü yoktu; bu yüzden riski kabul edip not düşmeyi, deneysel/aday
-sürümlere geçmeye tercih ettik.
-
 ### Stok (Modül 03, `src/server/stock/stock-service.ts`)
 - Stok miktarı hiçbir yerde sütun olarak tutulmaz; `bakiye = depoya girenler − depodan çıkanlar`
   formülüyle hareketlerden hesaplanır. Aynı formüle tarih filtresi eklenerek
@@ -116,6 +115,95 @@ sürümlere geçmeye tercih ettik.
 - Çıkış ve transferler `SERIALIZABLE` yalıtımda çalışır: aynı anda iki çıkış
   aynı stoğu harcayamaz, çakışan istek 409 ile "tekrar deneyin" alır.
 - Miktarlar istemciden metin olarak alınır ("12,5" dahil) ve doğrudan Decimal'e çevrilir.
+
+### Veri aktarımı (Modül 06, `src/server/import/`)
+
+Kaynak: `data/demirtas_eski_kayitlar.xlsx` (312 cari, 498 ürün). İki yoldan
+çalıştırılır, ikisi de aynı kodu kullanır: web arayüzünde **Veri Aktarımı**
+ekranı (patron, muhasebe) ve `npm run import:legacy`. Son raporun kopyası:
+[`docs/aktarim-raporu.md`](docs/aktarim-raporu.md).
+
+| Dosya | Görevi |
+|---|---|
+| `parsers.ts` | Her hücreyi tek biçime çevirir ("₺49.745,87", "25 bin", "17/10/25", "trb", "%18"...) |
+| `plan.ts` | Satır bazında karar verir: ne yazılacak, durumu ve gerekçesi ne. **Veritabanına dokunmaz**, testle doğrulanır |
+| `apply.ts` | Planı **tek bir veritabanı işleminde** yazar; hata olursa hiçbir şey yazılmaz |
+| `report.ts` | Raporu Markdown ve CSV (Türkçe Excel uyumlu) olarak üretir |
+
+**Sonuç (ilk aktarım):** 810 satırın 629'u sorunsuz, 73'ü düzeltilerek, 86'sı
+uyarıyla aktarıldı; 22 satır aktarılamadı. Aynı dosyanın ikinci aktarımında 788
+satır "değişmemiş, atlandı" olarak raporlandı ve hiçbir tablodaki kayıt sayısı
+değişmedi.
+
+**Raporlama ilkesi.** Biçim farkları (₺/TL eki, `1.234,56` ↔ `1234.56`,
+büyük/küçük harf) düzeltme sayılmaz, sadece okunur. Değeri veya anlamı
+değiştiren her müdahale gerekçesiyle raporlanır. Satır durumları en ağırdan
+hafife: **Aktarılamadı → Kontrol gerekli → Düzeltildi → Aktarıldı → Atlandı**.
+
+**Aktarım kuralları (sunumda savunulacak kararlar):**
+1. **Aynı VKN = aynı firma.** Asıl kayıt 120.01/320.01 kodlu satırdır;
+   "eski kayıt" / kodsuz / 120.09 kopyalar **aktarılmaz** ve bakiyeleri raporda
+   yazılır. Toplamak çift sayım, atmak alacak kaybı riski taşıdığı için karar
+   muhasebeye bırakıldı.
+2. VKN'siz bir satır, aktarılan bir carinin unvanıyla (hukuki ekler hariç)
+   eşleşiyor ve kodsuz/eski kayıtsa olası mükerrer sayılır (aktarılmaz).
+3. Aynı cari kodu iki **farklı** firmaya verilmişse ilki kodu korur, ikinciye
+   serideki ilk boş kod verilir. Kodsuz satırlara da aynı şekilde kod verilir;
+   tekrar aktarımda aynı VKN/unvanla mevcut kod yeniden kullanılır.
+4. Tipi ile kod serisi (120 alıcı / 320 satıcı) çelişirse cari "hem müşteri hem
+   tedarikçi" aktarılır ve uyarı verilir.
+5. Açılış bakiyesi, **31.12.2025** tarihli (Açıklama sayfası) tek bir cari
+   harekettir; vadesi "Son İşlem Tarihi"dir (yaşlandırma bundan hesaplanır).
+   B/A boşsa tipe göre tamamlanır; eksi bakiyenin yönü çevrilir ve uyarı verilir.
+   EUR carilerin bakiyesi EUR olarak kalır. "yaklaşık 15 bin", "?" gibi kesin
+   olmayan bakiyeler aktarılmaz.
+6. Notlar iş kuralına çevrilir: "Konkordato… mal verme!" → sipariş blokesi;
+   "KAPANDI" / "kapalı hesap" → pasif cari (bakiye korunur); "Peşin çalış" →
+   risk limiti 0. "limitsiz" risk limiti boş (kontrol yok) kalır.
+7. Satışçı adının farklı yazımları ("E. Doğan", "emre doğan", "Emre") tek kişiye
+   bağlanır; işten ayrılan satışçının müşterileri atamasız bırakılıp raporlanır.
+8. Aynı stok kodu iki farklı ürüne verilmişse, kod öneki kendi kategorisiyle
+   uyan ürün kodu korur; diğerine kategorinin önekiyle yeni kod verilir.
+9. Stok, fiyat ve kritik seviye Excel'deki "Birim" cinsindendir; stok temel
+   birime çevrilir (230 torba × 50 kg = 11.500 kg). Çevrimi boş torbalı ürünlerde
+   ağırlık ürün adından alınır ("Kara Sıva Alçısı 35 kg").
+10. KDV %18/%8 → %20/%10 (Temmuz 2023 oran değişikliği). "KDV dahil" fiyatlar
+    hariçe çevrilir. Eksi/"sayılacak" stok 0 alınır ve sayım istenir.
+11. "10/13/2025" gibi ancak ay/gün olarak anlamlı tarihler ABD biçimiyle okunur;
+    "31.02.2025", "geçen yıl" boş bırakılır. "12,500,00" gibi kuralsız tutarlar
+    okunur ama "kontrol gerekli" olarak işaretlenir.
+12. Excel'deki "Tedarikçi" (ürünün tedarikçisi) sütunu serbest metin olduğu ve
+    cari listesiyle güvenilir şekilde eşleşmediği için aktarılmadı.
+
+**Kural değişince:** `plan.ts` içindeki `RULES_VERSION` artırılır. Parmak izine
+dahil olduğu için önceki sürümle aktarılmış satırlar yeni kurallarla yeniden
+değerlendirilir. Önceki bir aktarımda oluşmuş kayıtlar silinmez (veri kaybı
+riski); yalnızca güncellenir.
+
+## Bilinen bağımlılık uyarıları
+
+- `npm audit`, geliştirme zamanı bağımlılığı olan `prisma` CLI'ın (`@prisma/config`
+  üzerinden) kullandığı `effect` paketinde bir ReDoS zafiyeti (GHSA-7589-6fvf-x4pw)
+  işaretliyor. Bu paket yalnızca `prisma migrate`/`generate` komutlarını
+  çalıştırırken devreye girer; üretimde çalışan uygulama koduna dahil edilmez.
+  Yazım anında bunu düzelten kararlı bir Prisma sürümü yoktu.
+- `exceljs`'in bağımlılığı `uuid` (<11.1.1) için orta seviye bir uyarı var. Bu
+  kod yolu yalnızca yetkili kullanıcının (patron/muhasebe) 5 MB sınırlı Excel
+  yüklemesinde çalışır. Excel okuyucu olarak npm'deki `xlsx` (SheetJS) paketi
+  bilinen ve npm'de düzeltilmemiş açıkları nedeniyle tercih edilmedi.
+
+## Müşteriye sorulacak sorular (cevap gelene kadar varsayım uygulanıyor)
+
+1. **Mükerrer carilerin bakiyeleri** (22 satır, raporda tek tek listeli):
+   "eski kayıt" satırının bakiyesi asıl kayda eklenmeli mi, yoksa eski ve
+   geçersiz mi? *Varsayım: aktarılmadı, muhasebe kararına bırakıldı.*
+2. **Eksi yazılmış borç bakiyeleri** (ör. "-82.000,00 B"): müşterinin bizden
+   alacaklı olduğu (avans) anlamına mı geliyor? *Varsayım: evet, alacak olarak aktarıldı.*
+3. **Satış fiyatı alıştan düşük 9 ürün**: kampanya mı, yazım hatası mı?
+   *Varsayım: olduğu gibi aktarıldı, uyarı verildi.*
+4. **"Peşin çalış" carileri**: her vadeli sipariş patron onayına mı düşsün?
+   *Varsayım: evet (risk limiti 0).*
+5. **İşten ayrılan satışçı Hakan Bey'in müşterileri** kime devredilecek?
 
 ## Bilinen varsayımlar (brif netleştirmediği için)
 
@@ -133,11 +221,11 @@ sürümlere geçmeye tercih ettik.
 | Modül | Durum |
 |---|---|
 | 01 — Altyapı, kullanıcılar, güvenlik | Çekirdek tamam (auth, RBAC, audit log, CSRF, giriş ekranı, seed) |
-| 02 — Cari hesaplar | Şema + yaşlandırma hesap motoru tamam; ekranlar ve API rotaları sırada |
+| 02 — Cari hesaplar | Şema, yaşlandırma hesap motoru ve 290 carinin açılış bakiyeleriyle aktarımı tamam; cari ekranları, ekstre, risk onayı ve TCMB kuru sırada |
 | 03 — Stok ve depolar | Tamam: depo bazında bakiye, geçmiş tarihli stok görünümü, mal girişi, depolar arası transfer, sayım düzeltmesi, kritik stok uyarısı, ürün kartı, hareket geçmişi. Negatif stok engelli (Serializable işlem). |
 | 04 — Sipariş→İrsaliye→Fatura→Tahsilat (KRİTİK) | Şema + KDV/iskonto hesap motoru ve testleri tamam; akışın kendisi (API/ekran) sırada |
 | 05 — e-Fatura (UBL-TR) | Planlandı |
-| 06 — Eski veri aktarımı (KRİTİK) | Şema (idempotent `ImportBatch`/`ImportRow`) hazır; Excel okuma/eşleme kodu sırada |
+| 06 — Eski veri aktarımı (KRİTİK) | Tamam: web ekranı + komut satırı, gerekçeli rapor (ekran, CSV, Markdown), tekrar çalıştırılabilir (ikinci çalıştırmada kayıt sayısı değişmediği doğrulandı), 110+ test |
 | 07 — Patron paneli | Planlandı |
 | 08 — Saha satış mobil (Expo) | Planlandı |
 | 09 — Yapay zekâ asistanı | Planlandı |

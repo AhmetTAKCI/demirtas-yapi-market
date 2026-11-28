@@ -59,4 +59,5 @@ export const PAGE_ACCESS: Record<string, Role[]> = {
   "/siparisler": [Role.PATRON, Role.MUHASEBE, Role.DEPO, Role.SATISCI],
   "/faturalar": [Role.PATRON, Role.MUHASEBE],
   "/kullanicilar": [Role.PATRON],
+  "/aktarim": [Role.PATRON, Role.MUHASEBE],
 };

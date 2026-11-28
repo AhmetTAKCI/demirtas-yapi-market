@@ -42,6 +42,9 @@ model User {
 
   // Bu kullanıcının sahada girdiği siparişler (satışçı rolü için).
   ordersAsSalesperson Order[]         @relation("OrderSalesperson")
+  // Bu satışçıya atanmış müşteriler (Excel'deki "Satışçı" sütunu).
+  assignedParties     Party[]         @relation("PartySalesperson")
+  importBatches       ImportBatch[]
   auditLogs           AuditLog[]
   riskApprovals       RiskApproval[]
   stockMovements      StockMovement[]
@@ -89,18 +92,35 @@ enum PartyCurrency {
 }
 
 model Party {
-  id       String        @id @default(cuid())
-  code     String        @unique // Excel aktarımındaki orijinal cari kodu.
-  name     String
-  type     PartyType
-  currency PartyCurrency @default(TRY)
-  phone    String?
-  taxId    String? // Vergi no / TCKN.
-  address  String?
+  id        String        @id @default(cuid())
+  code      String        @unique // Excel aktarımındaki orijinal cari kodu.
+  name      String
+  type      PartyType
+  currency  PartyCurrency @default(TRY)
+  phone     String?
+  email     String?
+  taxId     String? // Vergi no (10 hane) / TCKN (11 hane).
+  taxOffice String?
+  city      String?
+  district  String?
+  address   String?
+
+  // Serbest not (Excel "Not" sütunu: "Çek ile çalışır", "Ödeme sözü ayın 15'i" vb.).
+  note String?
+
+  // Sahadaki sorumlu satışçı. Mobil uygulamada satışçı önce kendi müşterilerini görür.
+  salespersonId String?
+  salesperson   User?   @relation("PartySalesperson", fields: [salespersonId], references: [id])
 
   // Risk limiti: bu tutarı aşan yeni sipariş, otomatik olarak patron onayına
   // düşer (bkz. RiskApproval + sipariş onay akışı).
-  riskLimit Decimal @default(0) @db.Decimal(14, 2)
+  // null = limit tanımsız/limitsiz (kontrol yapılmaz). 0 = hiç açık hesap yok:
+  // vadeli her sipariş onaya düşer ("Peşin çalış" notlu cariler böyle aktarılır).
+  riskLimit Decimal? @db.Decimal(14, 2)
+
+  // Sevkiyat blokesi: işaretliyse bu cariye yeni sipariş açılamaz.
+  // Excel'de "Konkordato ilan etti, mal verme!" notlu cariler bu şekilde aktarılır.
+  isOrderBlocked Boolean @default(false)
 
   // Excel'deki açılış bakiyesi: eski sistemden aktarılan tek seferlik bir
   // cari hareket satırı olarak da tutulur (bkz. PartyTransaction, type=OPENING_BALANCE);
@@ -142,9 +162,11 @@ model PartyTransaction {
   paymentId String?
   payment   Payment? @relation(fields: [paymentId], references: [id])
 
-  // Yaşlandırma raporu bu tarihe göre 0-30/31-60/61-90/90+ dilimlerine ayırır.
-  transactionDate DateTime @default(now())
-  createdAt       DateTime @default(now())
+  transactionDate DateTime  @default(now())
+  // Vade tarihi. Yaşlandırma raporu açık alacağı bu tarihe göre 0-30/31-60/
+  // 61-90/90+ dilimlerine ayırır; boşsa transactionDate kullanılır.
+  dueDate         DateTime?
+  createdAt       DateTime  @default(now())
 
   @@index([partyId, transactionDate])
 }
@@ -188,6 +210,11 @@ model Product {
   listPrice Decimal @default(0) @db.Decimal(14, 4)
   costPrice Decimal @default(0) @db.Decimal(14, 4)
 
+  category String?
+  // Benzersiz DEĞİL: eski veride aynı barkod iki üründe geçebiliyor; aktarım
+  // bunu reddetmek yerine raporda uyarı olarak gösterir.
+  barcode  String?
+
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -205,6 +232,13 @@ enum Unit {
   TON
   ADET
   METRE
+  M2
+  KOVA
+  KUTU
+  PAKET
+  RULO
+  BOY
+  MAKARA
 }
 
 model Warehouse {
@@ -517,19 +551,27 @@ model ExchangeRate {
 // ---------------------------------------------------------------------------
 
 // Her aktarım çalıştırması (ImportBatch) ve her kaynak satırın sonucu
-// (ImportRow) ayrı ayrı kaydedilir. Aktarım tekrar çalıştırıldığında, daha
-// önce başarıyla işlenmiş bir kaynak satır `sourceRowHash` üzerinden
-// tanınır ve atlanır — bu, brifteki "ikinci çalıştırmada kayıtlar
-// çoğalmamalı" şartının somut karşılığıdır.
+// (ImportRow) ayrı ayrı kaydedilir.
+//
+// "İkinci çalıştırmada kayıtlar çoğalmamalı" şartı İKİ katmanla sağlanır:
+//  1) Asıl garanti: kayıtlar doğal anahtarla (cari kodu / stok kodu, kodsuz
+//     satırlarda VKN veya unvan) UPSERT edilir; açılış bakiyesi ve açılış
+//     stoğu cari/ürün başına tek kayıttır ve yeniden yazılır, eklenmez.
+//  2) Değişmemiş satırlar `sourceRowHash` ile tanınır ve hiç dokunulmadan
+//     SKIPPED_DUPLICATE olarak raporlanır.
 model ImportBatch {
   id            String    @id @default(cuid())
   sourceFile    String // "demirtas_eski_kayitlar.xlsx"
+  startedById   String
+  startedBy     User      @relation(fields: [startedById], references: [id])
   startedAt     DateTime  @default(now())
   finishedAt    DateTime?
   totalRows     Int       @default(0)
   importedRows  Int       @default(0)
   correctedRows Int       @default(0)
+  warningRows   Int       @default(0)
   failedRows    Int       @default(0)
+  skippedRows   Int       @default(0)
 
   rows ImportRow[]
 }
@@ -542,15 +584,19 @@ model ImportRow {
   sheetName String // "Cariler" | "Ürünler"
   rowNumber Int
 
-  // Kaynak Excel satırının değişmeyen parmak izi: aynı dosya tekrar
-  // içe aktarılırsa bu hash üzerinden "zaten işlendi" tespiti yapılır.
+  // Raporda satırı tanıtan kısa etiket: "120.01.068 — Tekin Boya Ltd. Şti."
+  sourceLabel String
+
+  // Kaynak Excel satırının hücre değerlerinden üretilen parmak izi. Satır
+  // numarası dahil DEĞİL: dosyaya satır eklense bile değişmeyen satır tanınır.
   sourceRowHash String
 
   status ImportRowStatus
 
-  // Satır başarısız olduysa veya düzeltilerek aktarıldıysa gerekçesi
-  // (brif: "gerekçesiyle birlikte bir aktarım raporunda listelenmeli").
-  reason String?
+  // Satır başarısız olduysa, düzeltilerek aktarıldıysa veya uyarı içeriyorsa
+  // gerekçeleri (brif: "gerekçesiyle birlikte bir aktarım raporunda listelenmeli").
+  // Bir satırda birden fazla sorun olabileceği için liste olarak tutulur.
+  reasons String[]
 
   partyId   String?
   party     Party?   @relation(fields: [partyId], references: [id])
@@ -559,13 +605,15 @@ model ImportRow {
 
   createdAt DateTime @default(now())
 
-  @@unique([batchId, sourceRowHash])
+  @@unique([batchId, sheetName, rowNumber])
   @@index([sourceRowHash])
 }
 
+// Önem sırasıyla (bir satırda birden fazla bulgu varsa en ağırı geçerlidir):
 enum ImportRowStatus {
+  FAILED // Aktarılamadı (ör. mükerrer kayıt, ad/kod yok).
+  WARNING // Aktarıldı ama insan kontrolü gerekiyor (ör. geçersiz VKN, eksik fiyat).
+  CORRECTED // Otomatik düzeltilerek aktarıldı (ör. "25 bin" -> 25000, %18 -> %20).
   IMPORTED // Sorunsuz aktarıldı.
-  CORRECTED // Veri düzeltilerek aktarıldı (ör. boşluk temizleme, eksik KDV tamamlama).
-  FAILED // Aktarılamadı.
-  SKIPPED_DUPLICATE // Önceki çalıştırmada zaten işlenmişti, tekrar işlenmedi.
+  SKIPPED_DUPLICATE // Önceki çalıştırmada aynen aktarılmıştı, dokunulmadı.
 }

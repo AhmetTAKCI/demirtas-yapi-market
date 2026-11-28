@@ -26,7 +26,13 @@ const DEMO_USERS: Array<{ email: string; fullName: string; role: Role }> = [
   { email: "patron@demirtas.local", fullName: "Ahmet Demirtaş (Patron)", role: Role.PATRON },
   { email: "muhasebe@demirtas.local", fullName: "Fatma Yılmaz (Muhasebe)", role: Role.MUHASEBE },
   { email: "depo@demirtas.local", fullName: "Hasan Kaya (Depo)", role: Role.DEPO },
-  { email: "satisci@demirtas.local", fullName: "Mehmet Çelik (Satışçı)", role: Role.SATISCI },
+  // Brif: "sahada 4 satışçımız çalışıyor". İsimler eski Excel'in "Satışçı"
+  // sütunundan; aktarım müşterileri bu kullanıcılara e-posta üzerinden bağlar
+  // (bkz. src/server/import/parsers.ts -> SALESPEOPLE).
+  { email: "satisci@demirtas.local", fullName: "Emre Doğan", role: Role.SATISCI },
+  { email: "mehmet.kaya@demirtas.local", fullName: "Mehmet Kaya", role: Role.SATISCI },
+  { email: "ahmet.yilmaz@demirtas.local", fullName: "Ahmet Yılmaz", role: Role.SATISCI },
+  { email: "serkan.ozturk@demirtas.local", fullName: "Serkan Öztürk", role: Role.SATISCI },
 ];
 
 const WAREHOUSES = [
@@ -42,7 +48,9 @@ async function main() {
     const email = normalizeEmail(user.email);
     await db.user.upsert({
       where: { email },
-      update: {}, // Zaten varsa dokunma — seed script'i tekrar çalıştırmak güvenli.
+      // Zaten varsa parolasına dokunma (kullanıcı değiştirmiş olabilir); sadece
+      // ad ve rolü güncelle. Seed script'ini tekrar çalıştırmak güvenli.
+      update: { fullName: user.fullName, role: user.role },
       create: { ...user, email, passwordHash },
     });
   }
