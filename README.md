@@ -208,6 +208,34 @@ faturanın satır satır elle hesaplanan değerlerle karşılaştırılması
 (%20 ve %1 KDV), aynı irsaliyenin ikinci kez faturalanamaması, nakit + çek
 tahsilatı, karşılıksız çek. Test verisi sonra silindi.
 
+### Patron paneli (Modül 07, `/panel`, yalnız patron)
+
+Brif: "Patron her akşam günün durumunu tek ekranda görmek istiyor: ne sattık,
+ne tahsil ettik, önümüzdeki ay kasaya ne girecek." Hesaplar
+`src/server/calc/dashboard-calc.ts` (saf, testli), veri toplama
+`src/server/dashboard/dashboard-service.ts`.
+
+- **Bugün:** kesilen faturaların toplamı (KDV dahil ve hariç), ödeme şekline
+  göre tahsilat, yeni sipariş sayısı, onay bekleyen siparişler. "Bugün"
+  İstanbul takvim günüdür (sunucu UTC'de çalışsa da gece 00–03 arası kaymaz).
+- **Son 14 günün satışı:** günlük çubuk grafik; üzerine gelince o günün satış ve tahsilatı.
+- **30 günlük nakit girişi tahmini:** portföydeki çeklerin vadeleri + açık
+  alacakların (fatura) vadeleri, bugünden 30 gün sonrasına kadar (iki uç dahil),
+  haftalık grafik ve tablo. **Vadesi geçmiş alacaklar tahmine katılmaz**, ayrı
+  bir satırda gösterilir: ne zaman gelecekleri belli değildir. Çifte sayım
+  yoktur: çek alındığında cari alacaklanır, para çekin vadesinde "çek" olarak sayılır.
+  İlk sürüm penceresi bugün+29'da bitiyordu; panel gerçek veriyle açıldığında
+  bugün 30 gün vadeyle kesilen faturanın dışarıda kaldığı görüldü ve düzeltildi.
+- **Vadesi geçen alacaklar** (en büyük 8 müşteri, tümüne tek tık) ve yaşlandırma dilimleri.
+- **Ürün bazında kârlılık** (bu ay / son 30 gün / bu yıl): kâr = KDV hariç
+  net satış − satılan miktar × ürün kartındaki alış maliyeti; maliyetin altında
+  satılan ürünler kırmızı ve ayrıca listelenir. *Varsayım:* maliyet ürün
+  kartındaki güncel alış fiyatıdır; ortalama/FIFO maliyet alış faturası
+  gerektirir (kapsam dışı).
+- Grafikler sunucuda çizilen SVG'dir (kütüphane yok); renk çifti (mavi/turuncu)
+  renk körlüğü için doğrulandı. Turuncu beyaz zeminde 3:1 kontrastın biraz
+  altında kaldığı için grafiğin tablosu da gösteriliyor.
+
 ### Veri aktarımı (Modül 06, `src/server/import/`)
 
 Kaynak: `data/demirtas_eski_kayitlar.xlsx` (312 cari, 498 ürün). İki yoldan
@@ -331,7 +359,7 @@ riski); yalnızca güncellenir.
 | 04 — Sipariş→İrsaliye→Fatura→Tahsilat (KRİTİK) | Tamam: sipariş (canlı tutar, risk uyarısı, idempotency), patron risk onayı, kısmi sevkiyat ve stok düşüşü, irsaliyeden fatura ve cari borçlandırma, KDV dökümü, 4 tahsilat şekli, çek portföyü ve karşılıksız çek. 29 kontrollük uçtan uca senaryo ve eşzamanlılık testi geçti. |
 | 05 — e-Fatura (UBL-TR) | Planlandı |
 | 06 — Eski veri aktarımı (KRİTİK) | Tamam: web ekranı + komut satırı, gerekçeli rapor (ekran, CSV, Markdown), tekrar çalıştırılabilir (ikinci çalıştırmada kayıt sayısı değişmediği doğrulandı), 110+ test |
-| 07 — Patron paneli | Planlandı |
+| 07 — Patron paneli | Tamam: bugünkü satış/tahsilat/sipariş, onay bekleyenler, 14 günlük satış grafiği, 30 günlük nakit girişi tahmini (çek + açık fatura vadeleri), vadesi geçen alacaklar, yaşlandırma, ürün bazında kârlılık. |
 | 08 — Saha satış mobil (Expo) | Planlandı |
 | 09 — Yapay zekâ asistanı | Planlandı |
 | 10 — Yayın, testler, dokümantasyon | Bu doküman + `npm test` altyapısı sürüyor |

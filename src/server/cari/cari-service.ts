@@ -40,7 +40,7 @@ function toLedgerEntry(t: {
   return { ...t, amount: t.amount.toString() };
 }
 
-async function loadLedgers(partyIds?: string[]): Promise<Map<string, LedgerEntry[]>> {
+export async function loadLedgers(partyIds?: string[]): Promise<Map<string, LedgerEntry[]>> {
   const transactions = await db.partyTransaction.findMany({
     where: partyIds ? { partyId: { in: partyIds } } : undefined,
     select: { id: true, partyId: true, direction: true, amount: true, transactionDate: true, dueDate: true, kind: true },
