@@ -90,6 +90,31 @@ export async function getOrderDetail(orderId: string, session: SessionPayload) {
   return { order, totals: orderTotal(order), warehouses, stockByItem };
 }
 
+/**
+ * Sevkiyat formunun ihtiyaç duyduğu veri: bekleyen satırlar ve depo stokları.
+ * Hem sipariş detay ekranı hem de listedeki "Sevk et" penceresi bunu kullanır.
+ */
+export async function getDispatchInfo(orderId: string, session: SessionPayload) {
+  const detail = await getOrderDetail(orderId, session);
+  if (!detail) return null;
+  const { order, warehouses, stockByItem } = detail;
+  return {
+    orderNumber: order.number,
+    partyName: order.party.name,
+    status: order.status,
+    pendingItems: order.items
+      .filter((i) => i.shippedQuantity.lt(i.quantity))
+      .map((i) => ({
+        id: i.id,
+        name: i.product.name,
+        salesUnit: i.product.salesUnit,
+        remaining: new Decimal(i.quantity.toString()).minus(i.shippedQuantity.toString()).toString(),
+      })),
+    warehouses: warehouses.map((w) => ({ id: w.id, name: w.name })),
+    stockByItem,
+  };
+}
+
 /** Sipariş formu için müşteri listesi: bakiye, limit ve bloke bilgisiyle. */
 export async function customerOptions(session: SessionPayload) {
   const [parties, transactions, openOrders] = await Promise.all([

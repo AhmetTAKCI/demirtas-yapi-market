@@ -81,12 +81,16 @@ export function DispatchForm({
   warehouses,
   stockByItem,
   canInvoice,
+  onDone,
 }: {
   orderId: string;
   items: PendingItem[];
   warehouses: { id: string; name: string }[];
   stockByItem: Record<string, Record<string, string>>;
   canInvoice: boolean;
+  // Sevkiyat başarıyla kaydedilince çağrılır (listedeki pencere bunu kullanarak
+  // kalan miktarları yeniden yükler).
+  onDone?: (message: string) => void;
 }) {
   const { busy, error, run } = useAction();
   const [warehouseId, setWarehouseId] = useState(warehouses[0]?.id ?? "");
@@ -99,7 +103,11 @@ export function DispatchForm({
     run(
       `/api/orders/${orderId}/dispatches`,
       { warehouseId, invoiceNow, lines: items.map((i) => ({ orderItemId: i.id, quantity: quantities[i.id] || "0" })) },
-      (data) => setResult(`İrsaliye ${data.dispatchNumber} oluşturuldu${data.invoiceNumber ? `, fatura ${data.invoiceNumber} kesildi` : ""}.`),
+      (data) => {
+        const message = `İrsaliye ${data.dispatchNumber} oluşturuldu${data.invoiceNumber ? `, fatura ${data.invoiceNumber} kesildi` : ""}.`;
+        setResult(message);
+        onDone?.(message);
+      },
     );
   }
 

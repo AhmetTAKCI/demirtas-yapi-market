@@ -4,11 +4,15 @@ import { formatDate, formatMoney } from "@/components/ui";
 import { ORDER_STATUS } from "@/components/sales-labels";
 import type { OrderStatus } from "@/generated/prisma/client";
 import { listOrders } from "@/server/sales/queries";
+import { DispatchButton } from "./dispatch-button";
+
+// Sevk edilebilir durumlar: onaylı veya kısmen sevk edilmiş.
+const DISPATCHABLE = ["APPROVED", "PARTIALLY_SHIPPED"];
 
 const FILTERS: Array<{ value: string; label: string }> = [
   { value: "", label: "Tümü" },
   { value: "PENDING_RISK_APPROVAL", label: "Onay bekleyen" },
-  { value: "APPROVED", label: "Sevk bekleyen" },
+  { value: "APPROVED", label: "Onaylı (sevk bekleyen)" },
   { value: "PARTIALLY_SHIPPED", label: "Kısmi sevk" },
   { value: "FULLY_SHIPPED", label: "Tamamlanan" },
   { value: "REJECTED", label: "Reddedilen" },
@@ -24,6 +28,8 @@ export default async function SiparislerPage({ searchParams }: { searchParams: P
     session.role === "PATRON" ? listOrders(session, "PENDING_RISK_APPROVAL") : Promise.resolve([]),
   ]);
   const canCreate = ["SATISCI", "MUHASEBE", "PATRON"].includes(session.role);
+  // Düğme sadece kolaylık; asıl yetki kontrolü sevkiyat API'sindedir.
+  const canDispatch = session.role === "DEPO" || session.role === "PATRON";
 
   return (
     <div className="space-y-6">
@@ -70,11 +76,12 @@ export default async function SiparislerPage({ searchParams }: { searchParams: P
               <th className="px-4 py-2 text-right">Tutar (KDV dahil)</th>
               <th className="px-4 py-2">Sevk</th>
               <th className="px-4 py-2">Durum</th>
+              {canDispatch && <th className="px-4 py-2 text-right">İşlem</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 text-slate-800">
             {orders.length === 0 && (
-              <tr><td colSpan={7} className="px-4 py-6 text-center text-slate-500">Sipariş yok.</td></tr>
+              <tr><td colSpan={canDispatch ? 8 : 7} className="px-4 py-6 text-center text-slate-500">Sipariş yok.</td></tr>
             )}
             {orders.map((o) => (
               <tr key={o.id} className="hover:bg-slate-50">
@@ -93,6 +100,13 @@ export default async function SiparislerPage({ searchParams }: { searchParams: P
                     {ORDER_STATUS[o.status].label}
                   </span>
                 </td>
+                {canDispatch && (
+                  <td className="px-4 py-2 text-right">
+                    {DISPATCHABLE.includes(o.status) && (
+                      <DispatchButton orderId={o.id} canInvoice={session.role === "PATRON"} />
+                    )}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
