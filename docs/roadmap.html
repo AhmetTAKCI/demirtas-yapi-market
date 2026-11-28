@@ -1,0 +1,540 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Demirtaş Yol Haritası</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* layout: vertical site-schedule board — three shift blocks (Gün 1-3) stacked like a foreman's work board, riveted module tags carry the brief's own 01-10 / B01-B07 numbering */
+:root{
+  --bg:#f3efe6;
+  --surface:#ffffff;
+  --surface-2:#eae3d4;
+  --ink:#1c2230;
+  --muted:#5b6476;
+  --line:#d8cfb9;
+  --navy:#101b33;
+  --navy-2:#1b2a4d;
+  --accent:#d97d1f;
+  --accent-ink:#5a3300;
+  --critical:#b3261e;
+  --critical-bg:#fbe4e1;
+  --warn:#8a5a00;
+  --warn-bg:#f7e6c4;
+  --ok:#1f7a4d;
+  --ok-bg:#dcf0e4;
+  --radius:10px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1526;
+    --surface:#161f35;
+    --surface-2:#1d2740;
+    --ink:#eef0f6;
+    --muted:#9aa4bb;
+    --line:#2b3654;
+    --navy:#0a1120;
+    --navy-2:#141e38;
+    --accent:#f0a84e;
+    --accent-ink:#1a0e00;
+    --critical:#ff8178;
+    --critical-bg:#3a1a19;
+    --warn:#f2c05a;
+    --warn-bg:#3a2d0f;
+    --ok:#6fd7a0;
+    --ok-bg:#122c20;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1526;
+  --surface:#161f35;
+  --surface-2:#1d2740;
+  --ink:#eef0f6;
+  --muted:#9aa4bb;
+  --line:#2b3654;
+  --navy:#0a1120;
+  --navy-2:#141e38;
+  --accent:#f0a84e;
+  --accent-ink:#1a0e00;
+  --critical:#ff8178;
+  --critical-bg:#3a1a19;
+  --warn:#f2c05a;
+  --warn-bg:#3a2d0f;
+  --ok:#6fd7a0;
+  --ok-bg:#122c20;
+  color-scheme: dark;
+}
+*{box-sizing:border-box;}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,sans-serif;
+  font-size:15px;
+  line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3{font-family:'Space Grotesk',system-ui,sans-serif; text-wrap:balance; margin:0;}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;}
+img{max-width:100%;}
+[hidden]{display:none!important;}
+.wrap{
+  max-width:880px;
+  margin:0 auto;
+  padding-left:max(16px, env(safe-area-inset-left,0px));
+  padding-right:max(16px, env(safe-area-inset-right,0px));
+}
+
+/* HERO */
+.hero{
+  background:linear-gradient(180deg,var(--navy),var(--navy-2));
+  margin-top:calc(-1 * env(safe-area-inset-top,0px));
+  padding-top:calc(env(safe-area-inset-top,0px) + 2.25rem);
+  padding-bottom:1.75rem;
+  color:#f4f1e8;
+}
+.eyebrow{
+  display:inline-flex; align-items:center; gap:.5rem;
+  font-size:.72rem; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent); font-weight:700;
+}
+.hero h1{font-size:clamp(1.6rem,4vw,2.3rem); margin-top:.5rem; color:#fff;}
+.hero p.sub{color:#c7cce0; max-width:56ch; margin-top:.6rem;}
+
+.clock-row{
+  display:flex; gap:.75rem; flex-wrap:wrap; margin-top:1.4rem;
+}
+.clock-card{
+  background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.14);
+  border-radius:var(--radius);
+  padding:.7rem .9rem;
+  min-width:150px;
+  flex:1 1 150px;
+}
+.clock-card .label{font-size:.68rem; letter-spacing:.08em; text-transform:uppercase; color:#aab1cc;}
+.clock-card .val{font-family:'JetBrains Mono',monospace; font-size:1.15rem; font-weight:500; margin-top:.2rem; color:#fff;}
+.clock-card .val.warn{color:var(--warn-bg);}
+.clock-card .val.critical{color:#ff9b93;}
+.start-input{
+  display:flex; align-items:center; gap:.5rem; margin-top:1rem; flex-wrap:wrap;
+}
+.start-input label{font-size:.8rem; color:#c7cce0;}
+.start-input input{
+  background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.2); color:#fff;
+  border-radius:6px; padding:.4rem .5rem; font-family:inherit; font-size:.85rem;
+}
+.start-input button{
+  background:var(--accent); color:var(--accent-ink); border:none; border-radius:6px;
+  padding:.45rem .8rem; font-weight:600; font-size:.8rem; cursor:pointer;
+}
+
+/* PROGRESS */
+.progress-shell{
+  height:8px; border-radius:99px; background:rgba(255,255,255,.12); overflow:hidden; margin-top:1rem;
+}
+.progress-fill{height:100%; background:var(--accent); border-radius:99px; transition:width .3s ease; width:0%;}
+.progress-caption{font-size:.75rem; color:#aab1cc; margin-top:.4rem;}
+
+/* STRIP: weights + stack + critical */
+.strip{
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+  gap:.8rem; margin-top:1.75rem;
+}
+.strip-card{
+  background:var(--surface); border:1px solid var(--line); border-radius:var(--radius);
+  padding:.9rem 1rem;
+}
+.strip-card .num{font-family:'Space Grotesk'; font-size:1.5rem; font-weight:700; color:var(--accent-ink); background:none;}
+:root[data-theme="dark"] .strip-card .num, @media (prefers-color-scheme:dark){.strip-card .num{color:var(--accent);}}
+.strip-card .num{color:var(--accent);}
+.strip-card .lbl{font-size:.78rem; color:var(--muted); margin-top:.15rem;}
+
+section{margin-top:2.25rem;}
+.section-head{display:flex; align-items:baseline; gap:.6rem; margin-bottom:.9rem;}
+.section-head h2{font-size:1.2rem;}
+.section-head .count{font-size:.78rem; color:var(--muted); font-family:'JetBrains Mono',monospace;}
+
+/* QUESTIONS CALLOUT */
+.callout{
+  background:var(--surface); border:1px solid var(--line); border-left:4px solid var(--accent);
+  border-radius:var(--radius); padding:1rem 1.1rem;
+}
+.callout h3{font-size:.95rem; margin-bottom:.5rem;}
+.callout ul{margin:0; padding-left:1.1rem;}
+.callout li{margin-bottom:.4rem; color:var(--ink);}
+.callout li::marker{color:var(--accent);}
+
+/* DAY BLOCKS */
+.day{
+  background:var(--surface); border:1px solid var(--line); border-radius:14px; overflow:hidden;
+  margin-bottom:1.1rem;
+}
+.day-head{
+  background:var(--surface-2); padding:1rem 1.2rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.5rem;
+  border-bottom:1px solid var(--line);
+}
+.day-head h3{font-size:1.05rem;}
+.day-head .range{font-size:.78rem; color:var(--muted); font-family:'JetBrains Mono',monospace;}
+.day-progress{font-size:.75rem; color:var(--muted); font-family:'JetBrains Mono',monospace;}
+
+.task{
+  display:grid;
+  grid-template-columns:auto auto 1fr auto;
+  gap:.7rem;
+  align-items:start;
+  padding:.85rem 1.2rem;
+  border-bottom:1px solid var(--line);
+}
+.task:last-child{border-bottom:none;}
+.task input[type=checkbox]{
+  width:19px; height:19px; margin-top:.15rem; accent-color:var(--accent); cursor:pointer; flex:none;
+}
+.task .time{
+  font-family:'JetBrains Mono',monospace; font-size:.75rem; color:var(--muted); white-space:nowrap; margin-top:.2rem;
+}
+.task .body h4{font-size:.92rem; font-weight:600; margin:0 0 .2rem 0;}
+.task .body p{margin:0; font-size:.83rem; color:var(--muted);}
+.task.done .body h4, .task.done .body p{opacity:.5; text-decoration:line-through;}
+.tags{display:flex; gap:.35rem; flex-direction:column; align-items:flex-end;}
+.badge{
+  font-size:.65rem; font-weight:700; letter-spacing:.03em; padding:.18rem .5rem; border-radius:99px;
+  white-space:nowrap; font-family:'JetBrains Mono',monospace;
+}
+.badge.mod{background:var(--surface-2); color:var(--muted); border:1px solid var(--line);}
+.badge.p-kritik{background:var(--critical-bg); color:var(--critical);}
+.badge.p-yuksek{background:var(--warn-bg); color:var(--warn);}
+.badge.p-orta{background:var(--surface-2); color:var(--muted);}
+
+/* RISKS */
+.risk-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:.8rem;}
+.risk-card{
+  background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:1rem;
+  border-top:3px solid var(--critical);
+}
+.risk-card h4{font-size:.88rem; margin-bottom:.4rem;}
+.risk-card p{font-size:.82rem; color:var(--muted); margin:0;}
+
+/* DELIVERY CHECKLIST */
+.deliver-list{display:flex; flex-direction:column; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden;}
+.deliver-item{display:flex; gap:.7rem; align-items:flex-start; padding:.75rem 1rem; border-bottom:1px solid var(--line);}
+.deliver-item:last-child{border-bottom:none;}
+.deliver-item input{width:18px; height:18px; accent-color:var(--ok); margin-top:.1rem;}
+.deliver-item span{font-size:.88rem;}
+.deliver-item.done span{opacity:.5; text-decoration:line-through;}
+
+footer{margin-top:2.5rem; padding-bottom:calc(env(safe-area-inset-bottom,0px) + 1.5rem); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.6rem;}
+footer p{font-size:.75rem; color:var(--muted); margin:0;}
+.reset-btn{
+  background:none; border:1px solid var(--line); color:var(--muted); border-radius:6px;
+  padding:.4rem .7rem; font-size:.75rem; cursor:pointer;
+}
+.reset-btn:hover{border-color:var(--critical); color:var(--critical);}
+
+@media (max-width:480px){
+  .task{grid-template-columns:auto 1fr; }
+  .task .time{grid-column:2; order:3;}
+  .tags{grid-column:2; order:4; flex-direction:row; align-items:flex-start;}
+}
+</style>
+
+<div class="hero">
+  <div class="wrap">
+    <span class="eyebrow">Aday Projesi · 72 Saat</span>
+    <h1>Demirtaş Yapı Market — Yol Haritası</h1>
+    <p class="sub">Next.js + TypeScript + Prisma + PostgreSQL. Strateji: web sistemi tam sağlam, mobil ve yapay zekâ asistanı küçük ama çalışır. Kritik iki modül: Sipariş→Fatura→Tahsilat ve Eski veri aktarımı.</p>
+
+    <div class="start-input">
+      <label for="startAt">Süre başlangıcı (e-postanın ulaştığı an):</label>
+      <input type="datetime-local" id="startAt">
+      <button id="setNow">Şimdi başlat</button>
+    </div>
+
+    <div class="clock-row">
+      <div class="clock-card"><div class="label">36. Saat · Durum Raporu</div><div class="val mono" id="clock36">—</div></div>
+      <div class="clock-card"><div class="label">72. Saat · Teslim</div><div class="val mono" id="clock72">—</div></div>
+      <div class="clock-card"><div class="label">Genel İlerleme</div><div class="val mono" id="clockProgress">0%</div></div>
+    </div>
+    <div class="progress-shell"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-caption" id="progressCaption">Henüz görev işaretlenmedi.</div>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <div class="strip">
+    <div class="strip-card"><div class="num">%60</div><div class="lbl">Yazılım — hesap doğruluğu, veri bütünlüğü, güvenlik, mimari</div></div>
+    <div class="strip-card"><div class="num">%25</div><div class="lbl">Pazarlama — strateji, ölçüm, içerik kalitesi</div></div>
+    <div class="strip-card"><div class="num">%15</div><div class="lbl">Süreç — iletişim, raporlama, dürüstlük, sunum</div></div>
+    <div class="strip-card"><div class="num">2</div><div class="lbl">KRİTİK modül: Sipariş→Fatura→Tahsilat (04), Eski Veri Aktarımı (06)</div></div>
+  </div>
+
+  <section id="questions">
+    <div class="section-head"><h2>İlk 2 saatte sorulacak sorular</h2></div>
+    <div class="callout">
+      <h3>Brifte "gerçek müşteriye soracağınız her şeyi bize de sorabilirsiniz" deniyor — bunları varsaymadan önce e-postayla sor:</h3>
+      <ul>
+        <li>EUR'lu tedarikçi için TCMB alış mı satış mı kuru esas alınacak, kur farkı faturaya ayrı satır mı yoksa cari harekete mi yansıyacak?</li>
+        <li>Çek vadesi geçtiğinde otomatik bir aksiyon (uyarı, risk limiti düşürme) bekleniyor mu, yoksa sadece listelenmesi mi yeterli?</li>
+        <li>Yapay zekâ asistanı için tercih edilen/engellenen bir ücretsiz LLM sağlayıcı var mı (ör. Gemini, Groq)?</li>
+        <li>demirtas_eski_kayitlar.xlsx gerçek veri mi, yoksa yalnızca format örneği mi — satır sayısı ve olası veri kirliliği (boş hücre, yinelenen cari) ne ölçüde?</li>
+        <li>Android APK için gerçek cihazda mı test edilecek, yoksa emülatör yeterli mi?</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="timeline">
+    <div class="section-head"><h2>72 Saatlik Plan</h2><span class="count">3 blok · 10 yazılım modülü · 7 pazarlama çıktısı</span></div>
+    <div id="days"></div>
+  </section>
+
+  <section id="risks">
+    <div class="section-head"><h2>Riskler ve Önlemler</h2></div>
+    <div class="risk-grid">
+      <div class="risk-card"><h4>Sessiz hesap hatası</h4><p>KDV/iskonto/kur/yaşlandırma mantığında görünmeyen bir hata, eksik bir ekrandan daha ağır değerlendiriliyor. Önlem: bu motor biter bitmez otomatik testler yazılacak, sunumdan önce değil.</p></div>
+      <div class="risk-card"><h4>Mobil offline senkron karmaşıklığı</h4><p>Çakışma çözümü ve "aynı sipariş iki kez oluşmasın" kuralı zaman yutabilir. Önlem: idempotency key ile minimal, tek ekranlı akış; kapsam genişletmek yerine sağlamlığa odaklan.</p></div>
+      <div class="risk-card"><h4>Son ana bırakılan yayına alma</h4><p>Deploy sorunları sunum gününde sürpriz olmamalı. Önlem: Saat 2'den itibaren her gün en az bir kez production'a deploy.</p></div>
+      <div class="risk-card"><h4>Eksik 36. saat raporu</h4><p>Rapor gönderilmezse teslim değerlendirmeye alınmıyor — bu tek başına elenme riski. Önlem: takvime sabit hatırlatma, taslağı saat 30'dan itibaren yazmaya başla.</p></div>
+      <div class="risk-card"><h4>Yapay zekâ beyanının unutulması</h4><p>Hangi aracın nerede kullanıldığını sona bırakmak detayların unutulmasına yol açar. Önlem: Gün 1'den itibaren küçük bir log dosyasına anlık not düş.</p></div>
+      <div class="risk-card"><h4>Kapsamı dengesiz bitirme</h4><p>Tüm 10 modülü aynı kalitede bitirmek gerçekçi değil; brif bunu bekliyor. Önlem: bitmeyen kısımları README'de açıkça "yarım kaldı + gerekçe" olarak raporla, sessiz bırakma.</p></div>
+    </div>
+  </section>
+
+  <section id="delivery">
+    <div class="section-head"><h2>72. Saat Teslim Listesi</h2></div>
+    <div class="deliver-list" id="deliverList"></div>
+  </section>
+
+  <footer>
+    <p>İlerleme ve başlangıç saati bu tarayıcıda yerel olarak saklanır.</p>
+    <button class="reset-btn" id="resetAll">Tüm işaretleri sıfırla</button>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var STORE_KEY = "dym-roadmap-v1";
+
+  var DAYS = [
+    {
+      id:"d1", title:"Gün 1 — Temel + Kritik Akışın Başlangıcı", range:"Saat 0 – 24",
+      tasks:[
+        {id:"t1",time:"00:00–00:30",mod:"Brif",pr:"yuksek",title:"Brifi ve ekli Excel'i incele",detail:"demirtas_eski_kayitlar.xlsx yapısını çıkar, ilk varsayım listesini not et."},
+        {id:"t2",time:"00:30–01:30",mod:"Süreç",pr:"yuksek",title:"Soru e-postasını gönder",detail:"Kur kaynağı, çek süreci, LLM tercihi, APK test ortamı gibi netleşmeyen noktaları sor."},
+        {id:"t3",time:"01:30–02:30",mod:"Altyapı",pr:"yuksek",title:"Repo ve iskelet kurulumu",detail:"Next.js+TS, Prisma+PostgreSQL, ESLint/Prettier, GitHub repo, ilk commit, Vercel bağlantısı."},
+        {id:"t4",time:"02:30–06:30",mod:"Şema",pr:"yuksek",title:"Veritabanı şeması tasarımı",detail:"Roller, cari, ürün+birim, depo, stok hareketi, sipariş, irsaliye, fatura+satır, tahsilat, çek, kur, audit log."},
+        {id:"t5",time:"06:30–10:30",mod:"M01",pr:"yuksek",title:"Modül 01 — Auth, roller, güvenlik",detail:"4 rol RBAC (sunucu taraflı), bcrypt, audit log, zod validasyon, CSRF/XSS temel önlemleri."},
+        {id:"t6",time:"10:30–14:30",mod:"M03",pr:"yuksek",title:"Modül 03 — Stok ve depolar",detail:"İki depo, transfer, birim dönüşümü (torba↔kg, ton↔kg), stok hareket geçmişi."},
+        {id:"t7",time:"14:30–18:30",mod:"M02",pr:"yuksek",title:"Modül 02 (temel) — Cari hesaplar",detail:"Müşteri/tedarikçi kartı, cari hareket, TCMB günlük kur çekme işi (EUR)."},
+        {id:"t8",time:"18:30–22:30",mod:"M04",pr:"kritik",title:"Modül 04 (başlangıç) — Sipariş + hesap motoru",detail:"Sipariş oluşturma, satır+genel iskonto, karışık KDV oranları — bu motor için birim testleri hemen eşlik etmeli."},
+        {id:"t9",time:"22:30–24:00",mod:"Süreç",pr:"orta",title:"Günü topla, deploy doğrula",detail:"Commit/push/production deploy kontrolü, 36. saat raporu için not biriktir."}
+      ]
+    },
+    {
+      id:"d2", title:"Gün 2 — Kritik Akış, Veri Aktarımı, Durum Raporu", range:"Saat 24 – 48",
+      tasks:[
+        {id:"t10",time:"24:00–28:00",mod:"M04",pr:"kritik",title:"Modül 04 devamı — Sevk ve faturalama",detail:"Kısmi sevk, irsaliye→fatura dönüşümü, fatura kesilince stok düşme ve cari borçlanma."},
+        {id:"t11",time:"28:00–30:00",mod:"M04",pr:"kritik",title:"Tahsilat ve çek takibi",detail:"Nakit/EFT/kredi kartı/çek, çek vade takibi."},
+        {id:"t12",time:"30:00–31:00",mod:"Test",pr:"kritik",title:"Otomatik testler — KDV/iskonto/yaşlandırma/stok",detail:"Brif açıkça vurguluyor: hesap hataları eksik ekrandan daha ağır değerlendiriliyor."},
+        {id:"t13",time:"31:00–35:00",mod:"M06",pr:"kritik",title:"Modül 06 — Eski veri aktarımı",detail:"Excel'den cari+ürün aktarımı, idempotent (tekrar çalıştırılabilir/upsert), aktarım raporu (başarılı/düzeltilen/hatalı+gerekçe)."},
+        {id:"t14",time:"36:00",mod:"ZORUNLU",pr:"kritik",title:"36. Saat durum raporu e-postasını gönder",detail:"Ne bitti, kalan sürede plan, görülen riskler. Gönderilmezse teslim değerlendirmeye alınmıyor."},
+        {id:"t15",time:"36:00–40:00",mod:"M02",pr:"yuksek",title:"Modül 02 tamamlama",detail:"Yaşlandırma raporu (0-30/31-60/61-90/90+), risk limiti aşımında patron onay akışı, PDF cari ekstre."},
+        {id:"t16",time:"40:00–44:00",mod:"M07",pr:"yuksek",title:"Modül 07 — Patron paneli",detail:"Günlük satış/tahsilat özeti, vadesi geçen alacaklar, ürün kârlılığı, 30 günlük nakit akışı tahmini."},
+        {id:"t17",time:"44:00–47:00",mod:"M05",pr:"orta",title:"Modül 05 — e-Fatura XML",detail:"UBL-TR 1.2 formatında XML üretimi (entegratöre gönderim gerekmiyor)."},
+        {id:"t18",time:"47:00–48:00",mod:"Süreç",pr:"orta",title:"Gün sonu toparlama, deploy doğrula",detail:"Commit/push, production kontrolü."}
+      ]
+    },
+    {
+      id:"d3", title:"Gün 3 — Mobil/AI (minimal), Pazarlama, Toparlama", range:"Saat 48 – 72",
+      tasks:[
+        {id:"t19",time:"48:00–52:00",mod:"M08",pr:"orta",title:"Modül 08 (minimal) — Saha satış mobil",detail:"Expo: müşteri seç, bakiye/risk gör, sipariş gir; offline queue + idempotency key; EAS ile APK."},
+        {id:"t20",time:"52:00–54:00",mod:"M09",pr:"orta",title:"Modül 09 (minimal) — Yapay zekâ asistanı",detail:"Read-only DB kullanıcı + whitelisted sorgular, ücretsiz LLM API; silme/değiştirme kesinlikle kapalı."},
+        {id:"t21",time:"54:00–56:00",mod:"M10",pr:"yuksek",title:"Modül 10 — Yayın, README, AI beyanı",detail:"HTTPS canlı ortam doğrulama, her rol için deneme kullanıcısı, README (kurulum, mimari kararlar, yarım kalanlar), AI araç beyanı."},
+        {id:"t22",time:"56:00–64:00",mod:"Pazarlama",pr:"orta",title:"Bölüm B — Pazarlama çıktıları",detail:"Rakip analizi (B01), tanıtım sitesi+SEO+GA4+Meta Pixel (B02), Google Ads kurgusu (B03), Meta/LinkedIn (B04), 30 günlük içerik+5 tasarım+1 carousel+demo video (B05), broşür+davet e-postası (B06), hedefler/KPI (B07)."},
+        {id:"t23",time:"64:00–68:00",mod:"Test",pr:"yuksek",title:"Uçtan uca test senaryoları + demo kaydı",detail:"Değerlendirici gözüyle: KDV/iskonto uç durumları, rol yetki aşımı denemesi, SQLi/CSRF denemesi; 5 dakikalık ekran kaydı."},
+        {id:"t24",time:"68:00–71:00",mod:"Süreç",pr:"kritik",title:"Teslim listesini tek tek doğrula",detail:"Temiz bir tarayıcıda tüm linkler/kullanıcılar, pazarlama klasörü, son cilalama."},
+        {id:"t25",time:"71:00–72:00",mod:"Süreç",pr:"kritik",title:"Teslim e-postasını gönder",detail:"Teslim listesindeki her maddeyi tek tek kontrol ederek gönder; sunum için kısa notlar çıkar."}
+      ]
+    }
+  ];
+
+  var DELIVERY = [
+    "Canlı sistem adresi ve her rol için bir deneme kullanıcısı (kullanıcı adı ve parola)",
+    "GitHub deposu bağlantısı (gizliyse erişim daveti)",
+    "Android APK indirme bağlantısı",
+    "Veri aktarım raporu (aktarılan, düzeltilen ve aktarılamayan satırlar)",
+    "Pazarlama klasörü: analiz, kampanya kurguları, tasarımlar, video, broşür",
+    "Tanıtım sitesinin canlı adresi",
+    "5 dakikalık ekran kaydıyla sistem demosu",
+    "README: kurulum adımları, mimari kararlar, yarım kalan kısımlar",
+    "Yapay zekâ beyanı: hangi aracı hangi iş için kullandığınız"
+  ];
+
+  var state = {startAt:null, checks:{}};
+  try{
+    var saved = JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
+    if(saved && typeof saved === "object"){ state.startAt = saved.startAt || null; state.checks = saved.checks || {}; }
+  }catch(e){}
+
+  function persist(){
+    try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
+  }
+
+  function allTaskIds(){
+    var ids = [];
+    DAYS.forEach(function(d){ d.tasks.forEach(function(t){ ids.push(t.id); }); });
+    DELIVERY.forEach(function(_,i){ ids.push("del-"+i); });
+    return ids;
+  }
+
+  function renderDays(){
+    var host = document.getElementById("days");
+    host.innerHTML = "";
+    DAYS.forEach(function(day){
+      var card = document.createElement("div");
+      card.className = "day";
+
+      var head = document.createElement("div");
+      head.className = "day-head";
+      head.innerHTML = '<div><h3>'+day.title+'</h3><div class="range mono">'+day.range+'</div></div><div class="day-progress mono" id="prog-'+day.id+'"></div>';
+      card.appendChild(head);
+
+      day.tasks.forEach(function(t){
+        var row = document.createElement("label");
+        row.className = "task" + (state.checks[t.id] ? " done" : "");
+        row.setAttribute("for","chk-"+t.id);
+
+        var cb = document.createElement("input");
+        cb.type = "checkbox"; cb.id = "chk-"+t.id;
+        cb.checked = !!state.checks[t.id];
+        cb.addEventListener("change", function(){
+          state.checks[t.id] = cb.checked;
+          persist();
+          row.classList.toggle("done", cb.checked);
+          updateProgress();
+        });
+
+        var time = document.createElement("div");
+        time.className = "time mono"; time.textContent = t.time;
+
+        var body = document.createElement("div");
+        body.className = "body";
+        body.innerHTML = "<h4>"+t.title+"</h4><p>"+t.detail+"</p>";
+
+        var tags = document.createElement("div");
+        tags.className = "tags";
+        var modBadge = document.createElement("span");
+        modBadge.className = "badge mod"; modBadge.textContent = t.mod;
+        var prBadge = document.createElement("span");
+        prBadge.className = "badge p-"+t.pr;
+        prBadge.textContent = t.pr === "kritik" ? "KRİTİK" : (t.pr === "yuksek" ? "Yüksek" : "Orta");
+        tags.appendChild(modBadge); tags.appendChild(prBadge);
+
+        row.appendChild(cb); row.appendChild(time); row.appendChild(body); row.appendChild(tags);
+        card.appendChild(row);
+      });
+
+      host.appendChild(card);
+    });
+  }
+
+  function renderDelivery(){
+    var host = document.getElementById("deliverList");
+    host.innerHTML = "";
+    DELIVERY.forEach(function(text, i){
+      var id = "del-"+i;
+      var row = document.createElement("label");
+      row.className = "deliver-item" + (state.checks[id] ? " done" : "");
+      row.setAttribute("for","chk-"+id);
+      var cb = document.createElement("input");
+      cb.type = "checkbox"; cb.id = "chk-"+id;
+      cb.checked = !!state.checks[id];
+      cb.addEventListener("change", function(){
+        state.checks[id] = cb.checked; persist();
+        row.classList.toggle("done", cb.checked);
+        updateProgress();
+      });
+      var span = document.createElement("span");
+      span.textContent = text;
+      row.appendChild(cb); row.appendChild(span);
+      host.appendChild(row);
+    });
+  }
+
+  function updateProgress(){
+    var total = 0, done = 0;
+    DAYS.forEach(function(day){
+      var dTotal = day.tasks.length, dDone = 0;
+      day.tasks.forEach(function(t){ if(state.checks[t.id]) dDone++; });
+      total += dTotal; done += dDone;
+      var el = document.getElementById("prog-"+day.id);
+      if(el) el.textContent = dDone + " / " + dTotal;
+    });
+    DELIVERY.forEach(function(_,i){
+      total++; if(state.checks["del-"+i]) done++;
+    });
+    var pct = total ? Math.round((done/total)*100) : 0;
+    document.getElementById("progressFill").style.width = pct + "%";
+    document.getElementById("progressCaption").textContent = done + " / " + total + " görev tamamlandı";
+    document.getElementById("clockProgress").textContent = pct + "%";
+  }
+
+  function fmtDelta(ms){
+    if(ms <= 0) return {text:"süre doldu", cls:"critical"};
+    var totalMin = Math.floor(ms/60000);
+    var h = Math.floor(totalMin/60), m = totalMin % 60;
+    var cls = h < 4 ? "critical" : (h < 12 ? "warn" : "");
+    return {text: h+"s "+(m<10?"0":"")+m+"d kaldı", cls: cls};
+  }
+
+  function updateClocks(){
+    if(!state.startAt){
+      document.getElementById("clock36").textContent = "başlangıç girin";
+      document.getElementById("clock72").textContent = "başlangıç girin";
+      return;
+    }
+    var start = new Date(state.startAt).getTime();
+    var now = Date.now();
+    var d36 = fmtDelta(start + 36*3600000 - now);
+    var d72 = fmtDelta(start + 72*3600000 - now);
+    var c36 = document.getElementById("clock36");
+    var c72 = document.getElementById("clock72");
+    c36.textContent = d36.text; c36.className = "val mono" + (d36.cls ? " "+d36.cls : "");
+    c72.textContent = d72.text; c72.className = "val mono" + (d72.cls ? " "+d72.cls : "");
+  }
+
+  function toLocalInputValue(d){
+    var pad = function(n){ return (n<10?"0":"")+n; };
+    return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes());
+  }
+
+  var startInput = document.getElementById("startAt");
+  if(state.startAt){ startInput.value = toLocalInputValue(new Date(state.startAt)); }
+  startInput.addEventListener("change", function(){
+    if(startInput.value){ state.startAt = new Date(startInput.value).toISOString(); persist(); updateClocks(); }
+  });
+  document.getElementById("setNow").addEventListener("click", function(){
+    var now = new Date();
+    startInput.value = toLocalInputValue(now);
+    state.startAt = now.toISOString();
+    persist(); updateClocks();
+  });
+
+  document.getElementById("resetAll").addEventListener("click", function(){
+    state.checks = {};
+    persist();
+    renderDays(); renderDelivery(); updateProgress();
+  });
+
+  renderDays();
+  renderDelivery();
+  updateProgress();
+  updateClocks();
+  setInterval(updateClocks, 60000);
+})();
+</script>
