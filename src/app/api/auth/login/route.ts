@@ -1,0 +1,67 @@
+// Giriş uç noktası. Henüz oturum olmadığı için withApi(roller, ...)
+// sarmalayıcısını KULLANAMAYIZ (o, zaten giriş yapılmış olmayı varsayar);
+// CSRF kontrolünü burada elle çağırıyoruz.
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { verifyPassword } from "@/lib/auth/password";
+import { createSession } from "@/lib/auth/session";
+import { writeAuditLog } from "@/lib/audit";
+import { isSameOriginRequest, csrfRejectedResponse } from "@/lib/security/csrf";
+
+const loginSchema = z.object({
+  email: z.string().email("Geçerli bir e-posta adresi girin."),
+  password: z.string().min(1, "Parola boş olamaz."),
+});
+
+export async function POST(request: Request) {
+  if (!isSameOriginRequest(request)) {
+    return csrfRejectedResponse();
+  }
+
+  const body = await request.json().catch(() => null);
+  const parsed = loginSchema.safeParse(body);
+  if (!parsed.success) {
+    return Response.json(
+      { error: "Geçersiz giriş verisi.", details: parsed.error.issues },
+      { status: 400 },
+    );
+  }
+
+  const { email, password } = parsed.data;
+
+  const user = await db.user.findUnique({ where: { email } });
+
+  // Kullanıcı bulunamadıysa VE yanlış parola durumunda AYNI genel mesajı
+  // döndürüyoruz ("e-posta veya parola hatalı"); farklı mesajlar
+  // ("kullanıcı yok" / "parola yanlış") bir saldırganın hangi e-postaların
+  // sistemde kayıtlı olduğunu anlamasına (user enumeration) yol açar.
+  if (!user || !user.isActive) {
+    return Response.json(
+      { error: "E-posta veya parola hatalı." },
+      { status: 401 },
+    );
+  }
+
+  const passwordValid = await verifyPassword(password, user.passwordHash);
+  if (!passwordValid) {
+    return Response.json(
+      { error: "E-posta veya parola hatalı." },
+      { status: 401 },
+    );
+  }
+
+  await createSession({
+    userId: user.id,
+    role: user.role,
+    fullName: user.fullName,
+  });
+
+  await writeAuditLog({
+    userId: user.id,
+    action: "LOGIN",
+    entityType: "User",
+    entityId: user.id,
+  });
+
+  return Response.json({ role: user.role, fullName: user.fullName });
+}
