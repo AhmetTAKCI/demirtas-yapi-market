@@ -1,0 +1,17 @@
+# Yerel geliştirme için tek komutla Postgres ayağa kaldırır: docker compose up -d
+# Üretimde kullanılmaz; canlı ortamda yönetilen bir Postgres (ör. Neon/Railway) tercih edilir.
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: demirtas
+      POSTGRES_PASSWORD: demirtas_dev
+      POSTGRES_DB: demirtas
+    ports:
+      - "5432:5432"
+    volumes:
+      - demirtas_pgdata:/var/lib/postgresql/data
+
+volumes:
+  demirtas_pgdata:
