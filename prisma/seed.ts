@@ -5,6 +5,9 @@
 // NOT: Bu dosya PrismaClient'ı doğrudan kendi bağlantısıyla kurar
 // (src/lib/db.ts'teki Next.js'e özgü global-cache mantığına ihtiyacı yok;
 // bu script tek seferlik ve kısa ömürlü bir Node process'idir).
+// Next.js .env'i kendisi yükler ama bu betik düz bir Node süreci olarak
+// çalışıyor; dotenv olmadan DATABASE_URL boş kalır ve bağlantı kurulamaz.
+import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, Role } from "../src/generated/prisma/client";
 import { hashPassword } from "../src/lib/auth/password";
