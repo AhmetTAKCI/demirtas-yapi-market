@@ -30,7 +30,12 @@ async function main() {
   });
 
   const reportPath = "docs/aktarim-raporu.md";
-  await writeFile(reportPath, await buildMarkdownReport(db, summary.batchId), "utf8");
+  // Hiçbir satır yazılmadıysa (hepsi değişmemiş/atlandı) mevcut raporu EZMİYORUZ:
+  // teslimdeki anlamlı rapor, "her şey atlandı" diyen bir raporla değişmesin.
+  const written = summary.imported + summary.corrected + summary.warning;
+  if (written > 0) {
+    await writeFile(reportPath, await buildMarkdownReport(db, summary.batchId), "utf8");
+  }
 
   console.log("Aktarım tamamlandı:");
   console.table({
@@ -41,7 +46,11 @@ async function main() {
     "Değişmemiş, atlandı": summary.skipped,
     Toplam: summary.total,
   });
-  console.log(`Rapor: ${reportPath}`);
+  console.log(
+    written > 0
+      ? `Rapor: ${reportPath}`
+      : `Değişiklik yok; ${reportPath} korunuyor. Bu çalıştırmanın raporu web arayüzünde (Veri Aktarımı).`,
+  );
 }
 
 main()
