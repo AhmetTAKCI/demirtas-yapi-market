@@ -72,28 +72,26 @@ export function calculateInvoiceLine(
   assertPercent(lineDiscountPercent, "Satır iskontosu");
   assertPercent(generalDiscount, "Genel iskonto");
 
-  // Tüm ara adımlar TAM HASSASİYETLE (yuvarlamadan) hesaplanır; yuvarlama
-  // sadece dışarı döndürülen son değerlere, bir kez uygulanır. Ara
-  // sonuçları yuvarlayıp bir sonraki adımda tekrar kullanmak, hataların
-  // satır satır birikmesine (compounding rounding error) yol açardı.
-  const grossAmount = quantity.mul(unitPrice);
-  const lineDiscountAmount = grossAmount.mul(lineDiscountPercent).div(100);
+  // FATURADA YAZAN HER TUTAR kuruşa yuvarlanır ve bir sonraki adım o
+  // YUVARLANMIŞ tutardan devam eder. Böylece belge kendi içinde her zaman
+  // tutarlıdır:   brüt − satır iskontosu − genel iskonto = matrah
+  //               matrah + KDV = satır toplamı
+  // (İlk sürümde ara adımlar yuvarlanmadan taşınıyordu; uçtan uca testte
+  // matrah 10.603,03 + KDV 2.120,61 = 12.723,64 iken toplam 12.723,63 çıktı.
+  // Yasal belgede ve GİB e-Fatura doğrulamasında bu 1 kuruşluk tutarsızlık
+  // kabul edilemez. Her adım en fazla yarım kuruş yuvarlar.)
+  const grossAmount = roundMoney(quantity.mul(unitPrice));
+  const lineDiscountAmount = roundMoney(grossAmount.mul(lineDiscountPercent).div(100));
   const netAfterLineDiscount = grossAmount.minus(lineDiscountAmount);
 
-  const generalDiscountAmount = netAfterLineDiscount.mul(generalDiscount).div(100);
-  const netAmount = netAfterLineDiscount.minus(generalDiscountAmount);
+  const generalDiscountAmount = roundMoney(netAfterLineDiscount.mul(generalDiscount).div(100));
+  const netAmount = netAfterLineDiscount.minus(generalDiscountAmount); // KDV matrahı
 
-  const vatAmount = netAmount.mul(vatRate).div(100);
+  // KDV, faturada yazan (yuvarlanmış) matrah üzerinden hesaplanır.
+  const vatAmount = roundMoney(netAmount.mul(vatRate).div(100));
   const lineTotal = netAmount.plus(vatAmount);
 
-  return {
-    grossAmount: roundMoney(grossAmount),
-    lineDiscountAmount: roundMoney(lineDiscountAmount),
-    generalDiscountAmount: roundMoney(generalDiscountAmount),
-    netAmount: roundMoney(netAmount),
-    vatAmount: roundMoney(vatAmount),
-    lineTotal: roundMoney(lineTotal),
-  };
+  return { grossAmount, lineDiscountAmount, generalDiscountAmount, netAmount, vatAmount, lineTotal };
 }
 
 export type InvoiceTotals = {

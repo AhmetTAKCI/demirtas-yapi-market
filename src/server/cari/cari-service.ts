@@ -58,8 +58,13 @@ async function loadLedgers(partyIds?: string[]): Promise<Map<string, LedgerEntry
  * Henüz faturalanmamış açık siparişlerin KDV dahil toplamı (risk hesabına girer).
  * Kalan miktar = sipariş miktarı − sevk edilen miktar.
  */
-export async function openOrdersTotals(partyIds?: string[]): Promise<Map<string, Decimal>> {
-  const items = await db.orderItem.findMany({
+export async function openOrdersTotals(
+  partyIds?: string[],
+  // Sipariş kaydı sırasında risk kontrolü aynı veritabanı işleminin (tx) içinde
+  // yapılmalı; bu yüzden istemci dışarıdan verilebilir.
+  client: Pick<Prisma.TransactionClient, "orderItem"> = db,
+): Promise<Map<string, Decimal>> {
+  const items = await client.orderItem.findMany({
     where: {
       order: {
         status: { in: ["PENDING_RISK_APPROVAL", "APPROVED", "PARTIALLY_SHIPPED"] },
@@ -258,6 +263,7 @@ const KIND_LABELS: Record<string, string> = {
   OPENING_BALANCE: "Açılış bakiyesi (eski sistemden devir)",
   INVOICE: "Satış faturası",
   PAYMENT: "Tahsilat",
+  CHECK_BOUNCED: "Karşılıksız çek (tahsilat iptali)",
   ADJUSTMENT: "Düzeltme",
 };
 export const kindLabel = (kind: string) => KIND_LABELS[kind] ?? kind;

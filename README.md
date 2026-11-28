@@ -95,10 +95,15 @@ modellenmiş durumda. Her modelin üstünde, hangi brif maddesini karşıladığ
   kim/ne/ne zaman/öncesi-sonrası bilgisini `AuditLog` tablosuna yazar.
 
 ### Hesap motoru (Modül 04'ün çekirdeği, `src/server/calc/`)
-- `invoice-calc.ts`: Satır iskontosu → genel iskonto → KDV sırasını,
-  `decimal.js` ile yuvarlama hatasız uygular. Karışık KDV oranlı faturalarda
-  toplam KDV, **her satırın kendi oranıyla** hesaplanır; asla "ağırlıklı
-  ortalama oran" gibi yanlış bir kısayola başvurulmaz (bkz. testler).
+- `invoice-calc.ts`: Satır iskontosu → genel iskonto → KDV sırasını
+  `decimal.js` ile uygular. **Faturada yazan her tutar kuruşa yuvarlanır ve
+  bir sonraki adım o yuvarlanmış tutardan devam eder**; böylece belge kendi
+  içinde her zaman tutarlıdır (brüt − iskontolar = matrah, matrah + KDV =
+  toplam). İlk sürümde ara adımlar yuvarlanmadan taşınıyordu ve uçtan uca
+  test, matrah + KDV'nin toplamdan 1 kuruş farklı çıktığı bir faturayı
+  yakaladı; 2.000 rastgele faturalık bir test bu eşitliği artık sürekli
+  doğruluyor. Karışık KDV oranlı faturalarda toplam KDV **her satırın kendi
+  oranıyla** hesaplanır; "ortalama oran" kısayolu kullanılmaz.
 - `unit-convert.ts`: torba/ton ↔ kg dönüşümü. Katsayılar koda gömülü değildir,
   her ürünün kendi verisinde (`Product.unitsPerSalesUnit`) tutulur.
 - `aging.ts`: 0-30/31-60/61-90/90+ yaşlandırma dilimleri.
@@ -156,6 +161,52 @@ fonksiyonlardır ve testlidir; veri toplama `src/server/cari/cari-service.ts`'te
 - **Tarih kuralı:** iş tarihleri (işlem, vade, kur günü) takvim günüdür ve UTC
   gece yarısı olarak saklanır; "bugün" İstanbul saatine göre hesaplanır
   (`istanbulToday`). Böylece sunucu UTC'de çalışsa da gün kaymaz.
+
+### Sipariş → İrsaliye → Fatura → Tahsilat (Modül 04)
+
+Ekranlar: `/siparisler` (liste, yeni, detay), `/faturalar` (liste, detay),
+`/cekler` (çek portföyü); cari kartında "Tahsilat gir". Kurallar
+`src/server/calc/order-calc.ts` (saf, testli), yazma işlemleri
+`src/server/sales/` altında.
+
+| Adım | Kim | Ne olur |
+|---|---|---|
+| Sipariş | satışçı (kendi adına), muhasebe, patron | Fiyat, satır/genel iskonto, KDV oranı siparişe yazılır. Bloke (konkordato) müşteriye sipariş açılamaz. **Risk limiti aşılırsa sipariş "patron onayı bekliyor" durumuna düşer.** |
+| Risk onayı | yalnız patron | Onay/ret, not ve talep anındaki limit/risk rakamlarıyla saklanır. Onaylanmamış sipariş sevk edilemez. |
+| İrsaliye | depo, patron | **Kısmi sevkiyat**: her irsaliye siparişin bir kısmı olabilir (100 torbanın 60'ı bugün, 40'ı sonra); kalandan fazlası sevk edilemez. **Stok bu adımda düşer** (torba → kg çevrilerek). Depoda yoksa reddedilir. |
+| Fatura | muhasebe, patron | Her irsaliyeden bir fatura. Fiyat/iskonto/KDV siparişten, miktar irsaliyeden gelir. **Cari, KDV dahil toplam kadar borçlanır**; vade = fatura tarihi + siparişteki vade günü. |
+| Sevk et ve faturala | patron | İkisi tek veritabanı işleminde; biri başarısız olursa hiçbiri yazılmaz. |
+| Tahsilat | muhasebe, patron | Nakit, havale/EFT, kredi kartı, çek. Cari alacaklanır. Çekte banka/numara/vade zorunlu. |
+| Çek akıbeti | muhasebe, patron | "Tahsil edildi" veya "karşılıksız". Karşılıksız çek tutarı cariye **yeniden borç** yazılır, orijinal tahsilat silinmez. |
+
+**Neden stok faturada değil irsaliyede düşüyor?** Brif "fatura kesildiğinde stok
+düşmeli" diyor. Mal depodan fiziksel olarak irsaliyeyle çıkar; stok faturada
+düşseydi sevk edilmiş ama henüz faturalanmamış mal yüzünden sayım sistemle
+tutmazdı (brifin başarı ölçütü). Fatura her zaman bir irsaliyeden kesildiği
+için fatura kesildiğinde stok zaten düşmüş olur; iki şart birlikte sağlanır.
+
+**Eşzamanlılık.** Sipariş (risk kontrolü) ve sevkiyat (stok kontrolü)
+`SERIALIZABLE` işlemlerde çalışır. Test edildi: tek tek limite sığan iki
+sipariş aynı anda gönderildiğinde biri onaylanır, diğeri 409 alır ve tekrar
+denendiğinde onaya düşer; depodaki 315 torbanın tamamını isteyen iki sevkiyat
+aynı anda gönderildiğinde yalnız biri geçer, stok eksiye düşmez.
+
+**Tekrarlanan istek.** Sipariş formu ve mobil uygulama her sipariş için bir
+`idempotencyKey` gönderir; aynı anahtar ikinci kez gelirse yeni sipariş
+oluşmaz, mevcut döner (çift tıklama, ağ kopması).
+
+**Belge numaraları.** Fatura `DYM2026000000001`, irsaliye `DYI2026000000001`
+(GİB e-Fatura/e-İrsaliye biçimi: 3 karakter seri + yıl + 9 hane). Numara,
+satırı kilitleyen bir sayaçla aynı işlem içinde alınır: eşzamanlı iki fatura
+aynı numarayı alamaz, işlem geri alınırsa numara da geri alınır (boşluk olmaz).
+
+**Doğrulama.** 29 kontrollük uçtan uca senaryo (gerçek veritabanı, API
+üzerinden): limit içi sipariş, idempotency, limit aşımı → patron reddi,
+konkordato blokesi, başka satışçının siparişine erişim, fazla sevkiyat,
+60 + 40 torba kısmi sevkiyat ve stok düşüşü (3.000 + 2.000 kg), karışık KDV'li
+faturanın satır satır elle hesaplanan değerlerle karşılaştırılması
+(%20 ve %1 KDV), aynı irsaliyenin ikinci kez faturalanamaması, nakit + çek
+tahsilatı, karşılıksız çek. Test verisi sonra silindi.
 
 ### Veri aktarımı (Modül 06, `src/server/import/`)
 
@@ -245,6 +296,19 @@ riski); yalnızca güncellenir.
 4. **"Peşin çalış" carileri**: her vadeli sipariş patron onayına mı düşsün?
    *Varsayım: evet (risk limiti 0).*
 5. **İşten ayrılan satışçı Hakan Bey'in müşterileri** kime devredilecek?
+6. **Stok irsaliyede mi faturada mı düşsün?** *Varsayım: irsaliyede (fiziksel
+   çıkış); fatura her zaman irsaliyeden kesildiği için faturada da düşmüş olur.*
+7. **Satışçının fiyat ve iskonto yetkisi** sınırlı olmalı mı (ör. en fazla %10
+   iskonto, liste fiyatının altına inememe)? *Varsayım: sınır yok; her iskonto
+   siparişte kayıtlı ve risk limiti kontrolü yine çalışıyor.*
+
+## Bilinen eksikler (bilinçli kapsam dışı)
+
+- **Alış tarafı:** tedarikçiden alış faturası ve tedarikçiye ödeme ekranları
+  yok; mal girişi stok ekranından yapılır. Brif yalnızca satış akışını istiyor.
+- **Fatura iptali / iade faturası** yok. Hatalı fatura için iade faturası akışı gerekir.
+- **Döviz cinsinden satış ve tahsilat** yok (EUR yalnız tedarikçi bakiyesi ve
+  kur farkı için var; brifteki EUR'lu taraf bir tedarikçi).
 
 ## Bilinen varsayımlar (brif netleştirmediği için)
 
@@ -264,7 +328,7 @@ riski); yalnızca güncellenir.
 | 01 — Altyapı, kullanıcılar, güvenlik | Çekirdek tamam (auth, RBAC, audit log, CSRF, giriş ekranı, seed) |
 | 02 — Cari hesaplar | Tamam: cari listesi (arama, süzgeç, "vadesi geçenler tek tık"), cari kartı ekleme/düzenleme, hareketler ve PDF ekstre, yaşlandırma raporu, risk limiti hesabı, TCMB'den otomatik EUR kuru ve kur farkı. Risk aşımında sipariş onay akışının kendisi Modül 04'te. |
 | 03 — Stok ve depolar | Tamam: depo bazında bakiye, geçmiş tarihli stok görünümü, mal girişi, depolar arası transfer, sayım düzeltmesi, kritik stok uyarısı, ürün kartı, hareket geçmişi. Negatif stok engelli (Serializable işlem). |
-| 04 — Sipariş→İrsaliye→Fatura→Tahsilat (KRİTİK) | Şema + KDV/iskonto hesap motoru ve testleri tamam; akışın kendisi (API/ekran) sırada |
+| 04 — Sipariş→İrsaliye→Fatura→Tahsilat (KRİTİK) | Tamam: sipariş (canlı tutar, risk uyarısı, idempotency), patron risk onayı, kısmi sevkiyat ve stok düşüşü, irsaliyeden fatura ve cari borçlandırma, KDV dökümü, 4 tahsilat şekli, çek portföyü ve karşılıksız çek. 29 kontrollük uçtan uca senaryo ve eşzamanlılık testi geçti. |
 | 05 — e-Fatura (UBL-TR) | Planlandı |
 | 06 — Eski veri aktarımı (KRİTİK) | Tamam: web ekranı + komut satırı, gerekçeli rapor (ekran, CSV, Markdown), tekrar çalıştırılabilir (ikinci çalıştırmada kayıt sayısı değişmediği doğrulandı), 110+ test |
 | 07 — Patron paneli | Planlandı |

@@ -7,6 +7,8 @@ import { AGING_BUCKET_KEYS } from "@/server/calc/aging";
 import { getPartyDetail, kindLabel } from "@/server/cari/cari-service";
 import { PartyForm, type PartyFormValues } from "../party-form";
 import { RefreshRateButton } from "./refresh-rate-button";
+import { PaymentForm } from "@/components/payment-form";
+import { istanbulToday } from "@/server/fx/tcmb";
 
 const TYPE_LABELS: Record<string, string> = { CUSTOMER: "Müşteri", SUPPLIER: "Tedarikçi", BOTH: "Müşteri ve tedarikçi" };
 
@@ -204,6 +206,16 @@ export default async function CariDetayPage({ params }: { params: Promise<{ id: 
           </table>
         </div>
       </section>
+
+      {/* Tahsilat (TL cariler) */}
+      {currency === "TRY" && (
+        <details className="rounded-lg border border-slate-200 bg-white p-5">
+          <summary className="cursor-pointer text-sm font-semibold text-slate-900">Tahsilat gir</summary>
+          <div className="mt-4">
+            <PaymentForm partyId={party.id} today={istanbulToday().toISOString().slice(0, 10)} />
+          </div>
+        </details>
+      )}
 
       {/* Düzenleme */}
       <details className="rounded-lg border border-slate-200 bg-white p-5">

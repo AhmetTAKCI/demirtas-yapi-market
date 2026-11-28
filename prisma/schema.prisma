@@ -45,6 +45,10 @@ model User {
   // Bu satışçıya atanmış müşteriler (Excel'deki "Satışçı" sütunu).
   assignedParties     Party[]         @relation("PartySalesperson")
   importBatches       ImportBatch[]
+  ordersCreated       Order[]         @relation("OrderCreatedBy")
+  dispatchesCreated   DispatchNote[]  @relation("DispatchCreatedBy")
+  invoicesCreated     Invoice[]       @relation("InvoiceCreatedBy")
+  paymentsCreated     Payment[]       @relation("PaymentCreatedBy")
   auditLogs           AuditLog[]
   riskApprovals       RiskApproval[]
   stockMovements      StockMovement[]
@@ -134,6 +138,7 @@ model Party {
   transactions  PartyTransaction[]
   orders        Order[]
   invoices      Invoice[]
+  payments      Payment[]
   riskApprovals RiskApproval[]
   importRows    ImportRow[]
 
@@ -320,7 +325,20 @@ model Order {
   salespersonId String
   salesperson   User   @relation("OrderSalesperson", fields: [salespersonId], references: [id])
 
+  // Siparişi sisteme giren kişi (satışçı kendisi, ya da onun adına muhasebe/patron).
+  createdById String
+  createdBy   User   @relation("OrderCreatedBy", fields: [createdById], references: [id])
+
   status OrderStatus @default(DRAFT)
+
+  // Fatura altı genel iskonto, sipariş anında müşteriyle anlaşılır ve bu
+  // siparişten kesilen HER faturaya (kısmi sevkiyatlar dahil) aynen uygulanır.
+  generalDiscountPercent Decimal @default(0) @db.Decimal(5, 2)
+
+  // Vade (gün). Fatura vadesi = fatura tarihi + bu gün sayısı. 0 = peşin.
+  paymentTermDays Int @default(0)
+
+  note String?
 
   // Saha satış mobil uygulaması çevrimdışı oluşturduğunda ürettiği benzersiz
   // anahtar. Sunucu bu anahtarı daha önce gördüyse isteği yok sayar (upsert),
@@ -352,7 +370,7 @@ model OrderItem {
 
   unitPrice Decimal @db.Decimal(14, 4)
 
-  // Satır bazlı iskonto yüzdesi (0-100). Genel iskonto ise Invoice üzerindedir.
+  // Satır bazlı iskonto yüzdesi (0-100). Genel iskonto Order/Invoice üzerindedir.
   lineDiscountPercent Decimal @default(0) @db.Decimal(5, 2)
 
   // Sipariş anındaki KDV oranının anlık görüntüsü.
@@ -380,9 +398,15 @@ model RiskApproval {
 
   status RiskApprovalStatus @default(PENDING)
 
-  decidedById String?
-  decidedBy   User?     @relation(fields: [decidedById], references: [id])
-  decidedAt   DateTime?
+  // Onay istendiği andaki tablo: patron kararını hangi rakamlara bakarak
+  // verdiyse, sonradan bakiye değişse bile kayıtta o rakamlar kalır.
+  limitAtRequest    Decimal @db.Decimal(14, 2)
+  exposureAtRequest Decimal @db.Decimal(14, 2) // bakiye + açık siparişler + bu sipariş
+
+  decidedById  String?
+  decidedBy    User?     @relation(fields: [decidedById], references: [id])
+  decidedAt    DateTime?
+  decisionNote String?
 
   createdAt DateTime @default(now())
 }
@@ -405,7 +429,12 @@ model DispatchNote {
   warehouseId String
   warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
 
+  // Sevk tarihi (takvim günü, UTC gece yarısı) ve kaydın oluştuğu an.
+  dispatchDate DateTime
   dispatchedAt DateTime @default(now())
+
+  createdById String
+  createdBy   User   @relation("DispatchCreatedBy", fields: [createdById], references: [id])
 
   items   DispatchNoteItem[]
   invoice Invoice?
@@ -437,6 +466,14 @@ model Invoice {
 
   dispatchNoteId String?       @unique
   dispatchNote   DispatchNote? @relation(fields: [dispatchNoteId], references: [id])
+
+  // Fatura tarihi ve vade tarihi: takvim günleri (UTC gece yarısı). Vade,
+  // cari hareketine de yazılır ve yaşlandırma raporu ona göre dilimler.
+  invoiceDate DateTime
+  dueDate     DateTime
+
+  createdById String
+  createdBy   User   @relation("InvoiceCreatedBy", fields: [createdById], references: [id])
 
   // Fatura altına uygulanan genel iskonto yüzdesi (satır iskontolarından sonra).
   generalDiscountPercent Decimal @default(0) @db.Decimal(5, 2)
@@ -496,21 +533,33 @@ enum PaymentMethod {
   CHECK
 }
 
+// Tahsilat cariye yapılır (carinin hesabı alacaklanır); belirli bir faturaya
+// bağlanması isteğe bağlıdır. Yaşlandırmada tahsilat zaten en eski vadeli
+// borcu kapatır (FIFO), fatura bağlantısı sadece bilgi amaçlıdır.
 model Payment {
   id String @id @default(cuid())
+
+  partyId String
+  party   Party  @relation(fields: [partyId], references: [id])
 
   invoiceId String?
   invoice   Invoice? @relation(fields: [invoiceId], references: [id])
 
   method PaymentMethod
   amount Decimal       @db.Decimal(14, 2)
-  paidAt DateTime      @default(now())
+  paidAt DateTime // takvim günü (UTC gece yarısı)
+  note   String?
+
+  createdById String
+  createdBy   User     @relation("PaymentCreatedBy", fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
 
   check Check?
 
   transactions PartyTransaction[]
 
   @@index([invoiceId])
+  @@index([partyId])
 }
 
 // Çek vadesi takibi: brif özellikle "çeklerin vadesi takip edilmeli" diyor.
@@ -525,7 +574,20 @@ model Check {
   dueDate     DateTime
   status      CheckStatus @default(PENDING)
 
+  // Tahsil edildi / karşılıksız çıktı kararının zamanı ve kimin verdiği.
+  resolvedAt   DateTime?
+  resolvedById String?
+
   @@index([dueDate, status])
+}
+
+// Belge numarası sayaçları ("ORDER-2026", "INVOICE-2026"...). Numara, aynı
+// işlem içinde `value = value + 1` ile alınır: veritabanı satırı kilitlediği
+// için eşzamanlı iki sipariş aynı numarayı alamaz ve numaralarda boşluk/
+// tekrar oluşmaz (fatura numaralarının ardışık olması yasal zorunluluktur).
+model DocumentCounter {
+  key   String @id
+  value Int    @default(0)
 }
 
 enum CheckStatus {

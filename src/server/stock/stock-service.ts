@@ -51,7 +51,7 @@ export async function getProductOrThrow(productId: string): Promise<Product> {
 }
 
 // Tek bir ürünün tek bir depodaki güncel bakiyesi (temel birim cinsinden).
-async function getBalance(
+export async function getBalance(
   tx: Tx,
   productId: string,
   warehouseId: string,

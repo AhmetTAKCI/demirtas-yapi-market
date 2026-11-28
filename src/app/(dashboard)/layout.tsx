@@ -9,6 +9,7 @@ const NAV_ITEMS = [
   { href: "/siparisler", label: "Siparişler" },
   { href: "/cari", label: "Cari" },
   { href: "/faturalar", label: "Faturalar" },
+  { href: "/cekler", label: "Çekler" },
   { href: "/stok", label: "Stok" },
   { href: "/aktarim", label: "Veri Aktarımı" },
   { href: "/kullanicilar", label: "Kullanıcılar" },

@@ -70,6 +70,32 @@ describe("calculateInvoiceLine", () => {
     expect(d(result.lineTotal)).toBe("33.34");
   });
 
+  it("belge kendi içinde tutarlıdır: brüt − iskontolar = matrah, matrah + KDV = toplam", () => {
+    // Uçtan uca testte yakalanan durum: 40 torba × 310,03, %10 satır + %5 genel, %20 KDV.
+    const r = calculateInvoiceLine({ quantity: 40, unitPrice: "310.03", lineDiscountPercent: 10, vatRate: 20 }, 5);
+    expect(d(r.netAmount)).toBe("10603.03");
+    expect(d(r.vatAmount)).toBe("2120.61");
+    expect(d(r.lineTotal)).toBe("12723.64"); // eski hatalı sürüm 12723.63 veriyordu
+
+    // Rastgele çok sayıda girdide de iki eşitlik her zaman tutmalı.
+    let seed = 42;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 2000; i++) {
+      const line = calculateInvoiceLine(
+        {
+          quantity: (rnd() * 1000).toFixed(3),
+          unitPrice: (rnd() * 5000).toFixed(4),
+          lineDiscountPercent: (rnd() * 30).toFixed(2),
+          vatRate: [1, 10, 20][i % 3],
+        },
+        (rnd() * 15).toFixed(2),
+      );
+      expect(line.grossAmount.minus(line.lineDiscountAmount).minus(line.generalDiscountAmount).eq(line.netAmount)).toBe(true);
+      expect(line.netAmount.plus(line.vatAmount).eq(line.lineTotal)).toBe(true);
+      expect(line.netAmount.decimalPlaces()).toBeLessThanOrEqual(2);
+    }
+  });
+
   it("negatif miktarı reddeder", () => {
     expect(() =>
       calculateInvoiceLine({
