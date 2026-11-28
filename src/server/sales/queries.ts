@@ -39,6 +39,7 @@ export async function listOrders(session: SessionPayload, status?: OrderStatus) 
       items: true,
       party: { select: { code: true, name: true } },
       salesperson: { select: { fullName: true } },
+      dispatchNotes: { select: { invoice: { select: { id: true } } } },
     },
   });
   return orders.map((o) => {
@@ -48,6 +49,8 @@ export async function listOrders(session: SessionPayload, status?: OrderStatus) 
       ...o,
       total: orderTotal(o).grandTotal,
       shippedPercent: ordered.gt(0) ? shipped.div(ordered).mul(100).toDecimalPlaces(0).toNumber() : 0,
+      // Listede "Faturala" düğmesinin görünüp görünmeyeceğini belirler.
+      uninvoicedDispatches: o.dispatchNotes.filter((d) => !d.invoice).length,
     };
   });
 }
@@ -112,6 +115,53 @@ export async function getDispatchInfo(orderId: string, session: SessionPayload) 
       })),
     warehouses: warehouses.map((w) => ({ id: w.id, name: w.name })),
     stockByItem,
+  };
+}
+
+/**
+ * Listedeki "Faturala" penceresi için: siparişin faturalanmamış irsaliyeleri ve
+ * her birinden kesilecek faturanın tutarı. Tutar, fatura kesilirken kullanılan
+ * hesapla (draftInvoice) aynı yoldan hesaplanır; pencerede görülen tutar ile
+ * kesilen fatura birebir aynıdır.
+ */
+export async function getInvoiceInfo(orderId: string) {
+  const order = await db.order.findUnique({
+    where: { id: orderId },
+    include: {
+      party: { select: { name: true } },
+      dispatchNotes: {
+        where: { invoice: null },
+        orderBy: { dispatchedAt: "asc" },
+        include: {
+          warehouse: { select: { name: true } },
+          items: { include: { orderItem: true, product: { select: { name: true, salesUnit: true } } } },
+        },
+      },
+    },
+  });
+  if (!order) return null;
+  return {
+    orderNumber: order.number,
+    partyId: order.partyId,
+    partyName: order.party.name,
+    dispatches: order.dispatchNotes.map((d) => ({
+      id: d.id,
+      number: d.number,
+      dispatchDate: d.dispatchDate.toISOString(),
+      warehouse: d.warehouse.name,
+      items: d.items.map((i) => ({ name: i.product.name, quantity: i.quantity.toString(), salesUnit: i.product.salesUnit })),
+      total: draftInvoice(
+        d.items.map((i) => ({
+          orderItemId: i.orderItemId,
+          productId: i.productId,
+          quantity: i.quantity.toString(),
+          unitPrice: i.orderItem.unitPrice.toString(),
+          lineDiscountPercent: i.orderItem.lineDiscountPercent.toString(),
+          vatRate: i.orderItem.vatRate,
+        })),
+        order.generalDiscountPercent.toString(),
+      ).totals.grandTotal.toString(),
+    })),
   };
 }
 

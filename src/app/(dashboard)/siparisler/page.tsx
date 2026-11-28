@@ -5,6 +5,7 @@ import { ORDER_STATUS } from "@/components/sales-labels";
 import type { OrderStatus } from "@/generated/prisma/client";
 import { listOrders } from "@/server/sales/queries";
 import { DispatchButton } from "./dispatch-button";
+import { InvoiceButton } from "./invoice-button";
 
 // Sevk edilebilir durumlar: onaylı veya kısmen sevk edilmiş.
 const DISPATCHABLE = ["APPROVED", "PARTIALLY_SHIPPED"];
@@ -28,8 +29,10 @@ export default async function SiparislerPage({ searchParams }: { searchParams: P
     session.role === "PATRON" ? listOrders(session, "PENDING_RISK_APPROVAL") : Promise.resolve([]),
   ]);
   const canCreate = ["SATISCI", "MUHASEBE", "PATRON"].includes(session.role);
-  // Düğme sadece kolaylık; asıl yetki kontrolü sevkiyat API'sindedir.
+  // Düğmeler sadece kolaylık; asıl yetki kontrolü ilgili API'lerdedir.
   const canDispatch = session.role === "DEPO" || session.role === "PATRON";
+  const canInvoice = session.role === "MUHASEBE" || session.role === "PATRON";
+  const showActions = canDispatch || canInvoice;
 
   return (
     <div className="space-y-6">
@@ -76,12 +79,12 @@ export default async function SiparislerPage({ searchParams }: { searchParams: P
               <th className="px-4 py-2 text-right">Tutar (KDV dahil)</th>
               <th className="px-4 py-2">Sevk</th>
               <th className="px-4 py-2">Durum</th>
-              {canDispatch && <th className="px-4 py-2 text-right">İşlem</th>}
+              {showActions && <th className="px-4 py-2 text-right">İşlem</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 text-slate-800">
             {orders.length === 0 && (
-              <tr><td colSpan={canDispatch ? 8 : 7} className="px-4 py-6 text-center text-slate-500">Sipariş yok.</td></tr>
+              <tr><td colSpan={showActions ? 8 : 7} className="px-4 py-6 text-center text-slate-500">Sipariş yok.</td></tr>
             )}
             {orders.map((o) => (
               <tr key={o.id} className="hover:bg-slate-50">
@@ -100,11 +103,20 @@ export default async function SiparislerPage({ searchParams }: { searchParams: P
                     {ORDER_STATUS[o.status].label}
                   </span>
                 </td>
-                {canDispatch && (
+                {showActions && (
                   <td className="px-4 py-2 text-right">
-                    {DISPATCHABLE.includes(o.status) && (
-                      <DispatchButton orderId={o.id} canInvoice={session.role === "PATRON"} />
-                    )}
+                    <div className="inline-flex gap-2">
+                      {canDispatch && DISPATCHABLE.includes(o.status) && (
+                        <DispatchButton orderId={o.id} canInvoice={session.role === "PATRON"} />
+                      )}
+                      {canInvoice && o.uninvoicedDispatches > 0 && (
+                        <InvoiceButton orderId={o.id} count={o.uninvoicedDispatches} />
+                      )}
+                      {/* Muhasebe için: sevk edilmemiş siparişte neden düğme olmadığı belli olsun. */}
+                      {canInvoice && !canDispatch && o.uninvoicedDispatches === 0 && DISPATCHABLE.includes(o.status) && (
+                        <span className="text-xs text-slate-400">Sevkiyat bekleniyor</span>
+                      )}
+                    </div>
                   </td>
                 )}
               </tr>
