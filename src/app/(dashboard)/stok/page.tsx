@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/rbac";
 import { Role } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
@@ -19,7 +21,7 @@ const MOVEMENT_LABELS: Record<string, string> = {
 // dediğinde 15 Mart boyunca yapılan hareketler de dahil olmalı.
 function parseAsOf(value: string | undefined): Date | undefined {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
-  const date = new Date(`${value}T23:59:59.999`);
+  const date = new Date(`${value}T23:59:59.999+03:00`);
   return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
@@ -28,6 +30,7 @@ export default async function StokPage({
 }: {
   searchParams: Promise<{ tarih?: string }>;
 }) {
+  await requirePage("/stok");
   const { tarih } = await searchParams;
   const asOf = parseAsOf(tarih);
 
@@ -86,9 +89,9 @@ export default async function StokPage({
             Göster
           </button>
           {asOf && (
-            <a href="/stok" className="px-2 py-1.5 text-sm text-orange-700 hover:underline">
+            <Link href="/stok" className="px-2 py-1.5 text-sm text-orange-700 hover:underline">
               Bugüne dön
-            </a>
+            </Link>
           )}
         </form>
       </div>
@@ -122,7 +125,7 @@ export default async function StokPage({
                 <tr key={row.productId} className={row.isCritical ? "bg-red-50" : undefined}>
                   <td className="px-4 py-2 font-mono text-xs text-slate-500">{row.code}</td>
                   <td className="px-4 py-2">
-                    {row.name}
+                    <Link href={`/stok/${row.productId}`} className="hover:underline">{row.name}</Link>
                     {row.isCritical && (
                       <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-700">
                         Kritik

@@ -4,7 +4,9 @@
 // yanlışlıkla istemci (tarayıcı) tarafına paketlenmesini derleme anında
 // engeller.
 import "server-only";
+import { cache } from "react";
 import { cookies } from "next/headers";
+import { db } from "@/lib/db";
 import {
   SESSION_COOKIE_NAME,
   SESSION_DURATION_SECONDS,
@@ -39,9 +41,25 @@ export async function destroySession(): Promise<void> {
 }
 
 // Sunucu tarafında "şu an giriş yapan kim" sorusunun cevabı.
-export async function getSession(): Promise<SessionPayload | null> {
+//
+// İmza tek başına yetmez: token 8 saat geçerlidir, ama kullanıcı bu arada pasif
+// yapılmış, rolü değişmiş veya parolası sıfırlanmış olabilir. Bu yüzden güncel
+// durum her istekte veritabanından okunur; token'daki rol KULLANILMAZ.
+// cache(): aynı istekte birden çok çağrı tek sorgu yapar.
+export const getSession = cache(async (): Promise<SessionPayload | null> => {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
-  return verifySessionToken(token);
+  return sessionFromToken(token);
+});
+
+export async function sessionFromToken(token: string): Promise<SessionPayload | null> {
+  const payload = await verifySessionToken(token);
+  if (!payload) return null;
+  const user = await db.user.findUnique({
+    where: { id: payload.userId },
+    select: { id: true, role: true, fullName: true, isActive: true, sessionVersion: true },
+  });
+  if (!user || !user.isActive || user.sessionVersion !== payload.sessionVersion) return null;
+  return { userId: user.id, role: user.role, fullName: user.fullName, sessionVersion: user.sessionVersion };
 }

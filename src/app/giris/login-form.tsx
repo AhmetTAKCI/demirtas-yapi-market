@@ -41,9 +41,11 @@ export function LoginForm() {
         return;
       }
 
-      const redirectTo =
-        searchParams.get("redirectTo") ?? DEFAULT_ROUTE_BY_ROLE[data.role] ?? "/";
-      router.push(redirectTo);
+      // Yalnız site içi yol kabul edilir: "//kotu.site" veya "https://..." gibi
+      // değerler giriş sonrası kullanıcıyı başka siteye götüremesin.
+      const requested = searchParams.get("redirectTo");
+      const isInternal = requested !== null && /^\/(?![/\\])/.test(requested);
+      router.push(isInternal ? requested : (DEFAULT_ROUTE_BY_ROLE[data.role] ?? "/"));
       router.refresh();
     } catch {
       setError("Sunucuya ulaşılamadı. Bağlantınızı kontrol edin.");

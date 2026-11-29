@@ -1,9 +1,11 @@
+import { requirePage } from "@/lib/auth/rbac";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
 import { EMPTY_PARTY, PartyForm } from "../party-form";
 
 export default async function YeniCariPage() {
+  await requirePage("/cari");
   const [session, salespeople] = await Promise.all([
     getSession(),
     db.user.findMany({ where: { role: "SATISCI", isActive: true }, orderBy: { fullName: "asc" }, select: { id: true, fullName: true } }),

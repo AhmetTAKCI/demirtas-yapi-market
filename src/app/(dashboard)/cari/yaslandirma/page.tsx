@@ -1,3 +1,4 @@
+import { requirePage } from "@/lib/auth/rbac";
 import Link from "next/link";
 import { formatDate, formatMoney } from "@/components/ui";
 import { AGING_BUCKET_KEYS } from "@/server/calc/aging";
@@ -5,6 +6,7 @@ import { getAgingReport } from "@/server/cari/cari-service";
 
 // Brif: "Yaşlandırma raporu: açık alacaklar 0–30, 31–60, 61–90 ve 90+ gün dilimlerinde."
 export default async function YaslandirmaPage() {
+  await requirePage("/cari");
   const report = await getAgingReport();
   const bucketTone: Record<string, string> = {
     "0-30": "text-slate-800",

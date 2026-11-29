@@ -9,7 +9,7 @@
 // kontrol orada ayrıca çalışır.
 import { NextRequest, NextResponse } from "next/server";
 import { verifySessionToken, SESSION_COOKIE_NAME } from "@/lib/auth/jwt";
-import { PAGE_ACCESS } from "@/lib/auth/rbac";
+import { PAGE_ACCESS } from "@/lib/auth/page-access";
 
 export const config = {
   // Statik dosyalar, API rotaları (kendi kontrolünü kendi yapıyor) ve

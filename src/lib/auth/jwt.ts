@@ -17,6 +17,8 @@ export type SessionPayload = {
   userId: string;
   role: Role;
   fullName: string;
+  // Parola sıfırlanınca değişir; eski sürümlü token'lar geçersiz olur.
+  sessionVersion: number;
 };
 
 function getSecretKey() {
@@ -32,7 +34,7 @@ function getSecretKey() {
 }
 
 export async function signSessionToken(payload: SessionPayload): Promise<string> {
-  return new SignJWT({ role: payload.role, fullName: payload.fullName })
+  return new SignJWT({ role: payload.role, fullName: payload.fullName, sv: payload.sessionVersion })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(payload.userId)
     .setIssuedAt()
@@ -50,6 +52,7 @@ export async function verifySessionToken(
       userId: payload.sub,
       role: payload.role as Role,
       fullName: payload.fullName as string,
+      sessionVersion: typeof payload.sv === "number" ? payload.sv : 0,
     };
   } catch {
     // İmza geçersiz, süresi dolmuş veya bozulmuş bir token — oturum yok say.

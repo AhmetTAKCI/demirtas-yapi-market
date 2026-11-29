@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getSession } from "@/lib/auth/session";
+import { requirePage } from "@/lib/auth/rbac";
 import { formatDate, formatMoney } from "@/components/ui";
 import { ORDER_STATUS } from "@/components/sales-labels";
 import type { OrderStatus } from "@/generated/prisma/client";
@@ -22,7 +22,7 @@ const FILTERS: Array<{ value: string; label: string }> = [
 
 export default async function SiparislerPage({ searchParams }: { searchParams: Promise<{ durum?: string }> }) {
   const { durum } = await searchParams;
-  const session = (await getSession())!;
+  const session = await requirePage("/siparisler");
   const status = FILTERS.some((f) => f.value === durum && f.value) ? (durum as OrderStatus) : undefined;
   const [orders, pending] = await Promise.all([
     listOrders(session, status),

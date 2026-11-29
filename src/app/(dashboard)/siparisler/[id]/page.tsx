@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Decimal from "decimal.js";
-import { getSession } from "@/lib/auth/session";
+import { requirePage } from "@/lib/auth/rbac";
 import { formatDate, formatMoney, UNIT_LABELS } from "@/components/ui";
 import { ORDER_STATUS } from "@/components/sales-labels";
 import { getOrderDetail } from "@/server/sales/queries";
@@ -9,7 +9,7 @@ import { CancelOrder, DispatchForm, InvoiceDispatch, RiskDecision } from "./acti
 
 export default async function SiparisDetayPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = (await getSession())!;
+  const session = await requirePage("/siparisler");
   // Satışçı başkasının siparişini açarsa servis 403 fırlatır; burada 404 gibi davranırız.
   const detail = await getOrderDetail(id, session).catch(() => null);
   if (!detail) notFound();

@@ -1,3 +1,4 @@
+import { requirePage } from "@/lib/auth/rbac";
 import Link from "next/link";
 import Decimal from "decimal.js";
 import { formatDate, formatMoney, UNIT_LABELS } from "@/components/ui";
@@ -41,6 +42,7 @@ function Tile({ label, value, sub, tone = "default", href }: { label: string; va
 }
 
 export default async function PanelPage({ searchParams }: { searchParams: Promise<{ donem?: string }> }) {
+  await requirePage("/panel");
   const { donem } = await searchParams;
   const period: Period = donem && donem in PERIODS ? (donem as Period) : "ay";
   const today = istanbulToday();

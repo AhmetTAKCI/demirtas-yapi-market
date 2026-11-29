@@ -13,6 +13,7 @@ const NAV_ITEMS = [
   { href: "/stok", label: "Stok" },
   { href: "/aktarim", label: "Veri Aktarımı" },
   { href: "/kullanicilar", label: "Kullanıcılar" },
+  { href: "/islem-kaydi", label: "İşlem Kaydı" },
 ];
 
 // Bu grup altındaki tüm sayfalar oturuma (cookie) bağlıdır ve asla statik

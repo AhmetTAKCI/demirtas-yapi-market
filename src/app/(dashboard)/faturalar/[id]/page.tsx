@@ -1,3 +1,4 @@
+import { requirePage } from "@/lib/auth/rbac";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Decimal from "decimal.js";
@@ -8,6 +9,7 @@ import { getInvoiceDetail } from "@/server/sales/queries";
 import { istanbulToday } from "@/server/fx/tcmb";
 
 export default async function FaturaDetayPage({ params }: { params: Promise<{ id: string }> }) {
+  await requirePage("/faturalar");
   const { id } = await params;
   const detail = await getInvoiceDetail(id);
   if (!detail) notFound();
@@ -33,6 +35,9 @@ export default async function FaturaDetayPage({ params }: { params: Promise<{ id
           )}
           {" · "}Kesen: {invoice.createdBy.fullName}
         </p>
+        <a href={`/api/invoices/${invoice.id}/xml`} className="mt-3 inline-block rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100">
+          e-Fatura XML indir (UBL-TR 1.2)
+        </a>
       </div>
 
       <section className="overflow-x-auto rounded-lg border border-slate-200 bg-white">

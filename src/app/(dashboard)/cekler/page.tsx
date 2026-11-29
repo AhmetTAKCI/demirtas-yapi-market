@@ -1,3 +1,4 @@
+import { requirePage } from "@/lib/auth/rbac";
 import Link from "next/link";
 import Decimal from "decimal.js";
 import { formatDate, formatMoney } from "@/components/ui";
@@ -10,6 +11,7 @@ import { CheckActions } from "./check-actions";
 // Brif: "Çeklerin vadesi takip edilmeli." Portföydeki çekler vadeye göre
 // sıralanır; vadesi geçenler kırmızı, önümüzdeki 7 gün içinde düşecekler sarı.
 export default async function CeklerPage() {
+  await requirePage("/cekler");
   const [checks, today] = [await listChecks(), istanbulToday()];
   const inAWeek = addDays(today, 7);
   const pending = checks.filter((c) => c.status === "PENDING");

@@ -1,3 +1,4 @@
+import { requirePage } from "@/lib/auth/rbac";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { formatBalance, formatMoney } from "@/components/ui";
@@ -16,6 +17,7 @@ const STATUS_OPTIONS = [
 type Search = { q?: string; tip?: string; durum?: string; satisci?: string; sira?: string; sayfa?: string };
 
 export default async function CariPage({ searchParams }: { searchParams: Promise<Search> }) {
+  await requirePage("/cari");
   const sp = await searchParams;
   const filters: PartyListFilters = {
     q: sp.q?.trim() || undefined,

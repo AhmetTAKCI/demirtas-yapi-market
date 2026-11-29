@@ -91,6 +91,12 @@ modellenmiş durumda. Her modelin üstünde, hangi brif maddesini karşıladığ
   yapar (kullanıcı deneyimi); gerçek yetki sınırı API tarafındadır.
 - `src/lib/security/csrf.ts`: Durum değiştiren isteklerde Origin/Referer
   başlığını doğrular (sameSite çerez korumasına ek katman).
+- **Oturum her istekte veritabanıyla doğrulanır:** pasifleştirme, rol değişikliği
+  ve parola sıfırlama açık oturumda anında geçerli olur (token'daki role güvenilmez).
+- **Her veri sayfası** kendi içinde `requirePage()` çağırır; proxy yalnız ilk kilittir.
+- 15 dakikada 10 hatalı girişten sonra o e-posta kilitlenir (429). Giriş sonrası
+  yönlendirme yalnız site içi yola yapılır. Güvenlik başlıkları `next.config.ts`'te.
+- Ekranlar (yalnız patron): **Kullanıcılar** ve **İşlem Kaydı** (öncesi/sonrası farklarıyla).
 - `src/lib/audit.ts`: Her kritik yazma işleminden sonra çağrılan tek nokta;
   kim/ne/ne zaman/öncesi-sonrası bilgisini `AuditLog` tablosuna yazar.
 
@@ -135,8 +141,10 @@ fonksiyonlardır ve testlidir; veri toplama `src/server/cari/cari-service.ts`'te
   kalemler kendi vade tarihlerine göre 0–30 / 31–60 / 61–90 / 90+ dilimlerine girer.
   Açılış bakiyelerinin vadesi Excel'deki "Son İşlem Tarihi"dir; bu yüzden
   aktarılan alacakların neredeyse tamamı bugün 90+ dilimindedir (veri bu).
-- **Risk limiti:** riske giren tutar = carinin borcu + faturalanmamış açık
-  siparişler. `orderNeedsRiskApproval()` Modül 04'te sipariş kaydında çağrılır;
+- **Risk limiti:** riske giren tutar = carinin borcu + henüz FATURALANMAMIŞ
+  siparişler (sevk edilmiş olsa bile; genel iskonto düşülmüş). Denetimde bulunan
+  hata: önceden sevk edilen miktar düşülüyordu ve irsaliye ile fatura arasında
+  limit delinebiliyordu. `orderNeedsRiskApproval()` Modül 04'te sipariş kaydında çağrılır;
   limiti aşan sipariş patron onayına düşer. Limit boşsa kontrol yoktur, 0 ise
   ("Peşin çalış") vadeli her sipariş onaya düşer. **Risk limiti ve sipariş
   blokesini yalnız patron değiştirebilir** (sunucuda zorlanır; muhasebe 403 alır).
@@ -235,6 +243,24 @@ ne tahsil ettik, önümüzdeki ay kasaya ne girecek." Hesaplar
 - Grafikler sunucuda çizilen SVG'dir (kütüphane yok); renk çifti (mavi/turuncu)
   renk körlüğü için doğrulandı. Turuncu beyaz zeminde 3:1 kontrastın biraz
   altında kaldığı için grafiğin tablosu da gösteriliyor.
+
+### e-Fatura (Modül 05, `src/server/efatura/`)
+
+Fatura sayfasındaki "e-Fatura XML indir" düğmesi UBL-TR 1.2 XML üretir
+(muhasebe, patron). ETTN faturayla birlikte bir kez üretilir, her indirmede aynıdır.
+
+- Tutarlar faturada saklı satırlarla karşılaştırılır; uyuşmazsa XML üretilmez.
+- Satır ve genel iskonto her satırda ayrı `AllowanceCharge`'dır; karışık KDV'de
+  genel iskontonun hangi matrahtan düştüğü belirsiz kalmaz. Üst toplam düzeni
+  (brüt / iskonto / matrah) GİB'in TicariFaturaOrnegi.xml örneğiyle aynıdır.
+- Geçerli VKN/TCKN'si veya ili olmayan müşteri için XML üretilmez, sebebi söylenir.
+- **Doğrulama:** üretilen dosyalar GİB'in UBL-TR 1.2.1 paketindeki resmî XSD ile
+  doğrulandı (VKN'li, TCKN'li ve uygulamadan indirilen). GİB **schematron**
+  kuralları çalıştırılmadı.
+- **Varsayımlar:** senaryo TEMELFATURA; alıcının e-Fatura mükellefi olup olmadığı
+  sorgulanmaz (değilse e-Arşiv gerekir). Mali mühür/imza entegratörde atılır,
+  imza alanları yer tutucudur. Satıcı firma hayali olduğu için varsayılan VKN
+  GİB'in örnek numarasıdır (`COMPANY_*` değişkenleriyle değişir).
 
 ### Veri aktarımı (Modül 06, `src/server/import/`)
 
@@ -353,11 +379,11 @@ riski); yalnızca güncellenir.
 
 | Modül | Durum |
 |---|---|
-| 01 — Altyapı, kullanıcılar, güvenlik | Çekirdek tamam (auth, RBAC, audit log, CSRF, giriş ekranı, seed) |
+| 01 — Altyapı, kullanıcılar, güvenlik | Tamam: 4 rol, kullanıcı yönetimi, işlem kaydı ekranı, anında geçerli oturum kontrolü, giriş kilidi, CSRF, güvenlik başlıkları |
 | 02 — Cari hesaplar | Tamam: cari listesi (arama, süzgeç, "vadesi geçenler tek tık"), cari kartı ekleme/düzenleme, hareketler ve PDF ekstre, yaşlandırma raporu, risk limiti hesabı, TCMB'den otomatik EUR kuru ve kur farkı. Risk aşımında sipariş onay akışının kendisi Modül 04'te. |
 | 03 — Stok ve depolar | Tamam: depo bazında bakiye, geçmiş tarihli stok görünümü, mal girişi, depolar arası transfer, sayım düzeltmesi, kritik stok uyarısı, ürün kartı, hareket geçmişi. Negatif stok engelli (Serializable işlem). |
 | 04 — Sipariş→İrsaliye→Fatura→Tahsilat (KRİTİK) | Tamam: sipariş (canlı tutar, risk uyarısı, idempotency), patron risk onayı, kısmi sevkiyat ve stok düşüşü, irsaliyeden fatura ve cari borçlandırma, KDV dökümü, 4 tahsilat şekli, çek portföyü ve karşılıksız çek. 36 kontrollük uçtan uca senaryo ve eşzamanlılık testi geçti. |
-| 05 — e-Fatura (UBL-TR) | Planlandı |
+| 05 — e-Fatura (UBL-TR) | Tamam: UBL-TR 1.2 XML, GİB resmî XSD'sinden geçerli. Schematron çalıştırılmadı, imza/gönderim kapsam dışı. |
 | 06 — Eski veri aktarımı (KRİTİK) | Tamam: web ekranı + komut satırı, gerekçeli rapor (ekran, CSV, Markdown), tekrar çalıştırılabilir (ikinci çalıştırmada kayıt sayısı değişmediği doğrulandı), 110+ test |
 | 07 — Patron paneli | Tamam: bugünkü satış/tahsilat/sipariş, onay bekleyenler, 14 günlük satış grafiği, 30 günlük nakit girişi tahmini (çek + açık fatura vadeleri), vadesi geçen alacaklar, yaşlandırma, ürün bazında kârlılık. |
 | 08 — Saha satış mobil (Expo) | Planlandı |

@@ -1,3 +1,4 @@
+import { requirePage } from "@/lib/auth/rbac";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { STATUS_LABELS } from "@/server/import/report";
@@ -20,6 +21,7 @@ export default async function AktarimPage({
 }: {
   searchParams: Promise<{ aktarim?: string; durum?: string; sayfa?: string }>;
 }) {
+  await requirePage("/aktarim");
   const params = await searchParams;
   const batches = await db.importBatch.findMany({
     orderBy: { startedAt: "desc" },

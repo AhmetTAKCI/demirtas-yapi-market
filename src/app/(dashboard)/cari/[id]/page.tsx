@@ -1,3 +1,4 @@
+import { requirePage } from "@/lib/auth/rbac";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -13,6 +14,7 @@ import { istanbulToday } from "@/server/fx/tcmb";
 const TYPE_LABELS: Record<string, string> = { CUSTOMER: "Müşteri", SUPPLIER: "Tedarikçi", BOTH: "Müşteri ve tedarikçi" };
 
 export default async function CariDetayPage({ params }: { params: Promise<{ id: string }> }) {
+  await requirePage("/cari");
   const { id } = await params;
   const [detail, session, salespeople] = await Promise.all([
     getPartyDetail(id),

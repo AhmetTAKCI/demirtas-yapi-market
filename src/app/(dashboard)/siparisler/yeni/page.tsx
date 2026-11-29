@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth/session";
+import { requirePage } from "@/lib/auth/rbac";
 import { customerOptions, productOptions } from "@/server/sales/queries";
 import { OrderForm } from "./order-form";
 
 export default async function YeniSiparisPage() {
-  const session = (await getSession())!;
+  const session = await requirePage("/siparisler");
   // Depo sipariş giremez (API de reddeder; burada sadece boş form göstermiyoruz).
   if (session.role === "DEPO") redirect("/siparisler");
   const [customers, products] = await Promise.all([customerOptions(session), productOptions()]);

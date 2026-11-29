@@ -1,3 +1,4 @@
+import { requirePage } from "@/lib/auth/rbac";
 import Link from "next/link";
 import Decimal from "decimal.js";
 import { formatDate, formatMoney } from "@/components/ui";
@@ -5,6 +6,7 @@ import { listInvoices } from "@/server/sales/queries";
 import { istanbulToday } from "@/server/fx/tcmb";
 
 export default async function FaturalarPage() {
+  await requirePage("/faturalar");
   const [invoices, today] = [await listInvoices(), istanbulToday()];
 
   return (

@@ -30,15 +30,17 @@ enum Role {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
+  id             String   @id @default(cuid())
+  email          String   @unique
   // Parola asla düz metin saklanmaz; bcrypt ile hash'lenip burada tutulur.
-  passwordHash String
-  fullName     String
-  role         Role
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  passwordHash   String
+  fullName       String
+  role           Role
+  // Parola sıfırlanınca artırılır; eski sürümle imzalanmış tüm oturumlar düşer.
+  sessionVersion Int      @default(0)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   // Bu kullanıcının sahada girdiği siparişler (satışçı rolü için).
   ordersAsSalesperson Order[]         @relation("OrderSalesperson")
@@ -461,6 +463,10 @@ model Invoice {
   id     String @id @default(cuid())
   number String @unique
 
+  // ETTN: e-Faturanın evrensel tekil numarası (UBL-TR cbc:UUID). Fatura
+  // oluşurken bir kez üretilir; XML kaç kez indirilirse indirilsin değişmez.
+  ettn String @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+
   partyId String
   party   Party  @relation(fields: [partyId], references: [id])
 
@@ -678,4 +684,15 @@ enum ImportRowStatus {
   CORRECTED // Otomatik düzeltilerek aktarıldı (ör. "25 bin" -> 25000, %18 -> %20).
   IMPORTED // Sorunsuz aktarıldı.
   SKIPPED_DUPLICATE // Önceki çalıştırmada aynen aktarılmıştı, dokunulmadı.
+}
+
+// Başarısız giriş denemeleri. 15 dakikada 10 hatadan sonra o e-posta için giriş
+// geçici olarak kapanır (parola deneme saldırısı). Bellekte değil veritabanında:
+// birden çok sunucu sürecinde de sayım doğru kalır.
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  email     String
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
 }

@@ -6,8 +6,12 @@
 // işlemler sunucu tarafında engellenmeli".
 import "server-only";
 // bkz. jwt.ts'teki not: Role'ü hafif enums.ts dosyasından alıyoruz.
-import { Role } from "@/generated/prisma/enums";
+import type { Role } from "@/generated/prisma/enums";
+import { redirect } from "next/navigation";
+import { PAGE_ACCESS } from "./page-access";
 import { getSession, type SessionPayload } from "./session";
+
+export { PAGE_ACCESS };
 
 export class AuthError extends Error {
   readonly status: 401 | 403;
@@ -49,16 +53,11 @@ export function authErrorToResponse(error: unknown): Response | null {
   return null;
 }
 
-// Sayfa seviyesinde erişim haritası — middleware.ts burayı kullanır.
-// NOT: Bu harita sadece sayfa YÖNLENDİRMESİ için bir kolaylıktır; her API
-// rotasının kendi requireRole çağrısının yerini TUTMAZ.
-export const PAGE_ACCESS: Record<string, Role[]> = {
-  "/panel": [Role.PATRON],
-  "/cari": [Role.PATRON, Role.MUHASEBE],
-  "/stok": [Role.PATRON, Role.MUHASEBE, Role.DEPO],
-  "/siparisler": [Role.PATRON, Role.MUHASEBE, Role.DEPO, Role.SATISCI],
-  "/faturalar": [Role.PATRON, Role.MUHASEBE],
-  "/cekler": [Role.PATRON, Role.MUHASEBE],
-  "/kullanicilar": [Role.PATRON],
-  "/aktarim": [Role.PATRON, Role.MUHASEBE],
-};
+// Veri gösteren HER sayfanın ilk satırı. proxy.ts'e ek ikinci kilit: proxy
+// yalnız imzalı çereze bakar, burası veritabanındaki güncel rol ve aktifliğe.
+export async function requirePage(page: keyof typeof PAGE_ACCESS): Promise<SessionPayload> {
+  const session = await getSession();
+  if (!session) redirect("/giris");
+  if (!PAGE_ACCESS[page].includes(session.role)) redirect("/yetkisiz");
+  return session;
+}
