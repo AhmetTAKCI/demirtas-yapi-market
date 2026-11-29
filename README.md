@@ -326,6 +326,41 @@ dahil olduğu için önceki sürümle aktarılmış satırlar yeni kurallarla ye
 değerlendirilir. Önceki bir aktarımda oluşmuş kayıtlar silinmez (veri kaybı
 riski); yalnızca güncellenir.
 
+### Saha satış uygulaması (Modül 08, `mobile/`, Expo / React Native)
+
+Akış: satışçı müşteriyi seçer → bakiye, risk limiti ve blokeyi görür → sipariş girer.
+
+- **Çevrimdışı:** müşteri, ürün ve bakiyeler `GET /api/mobile/bootstrap` ile iner ve telefonda
+  saklanır; ekranda verinin ne zamana ait olduğu yazar. İlk giriş internet ister.
+- **Sipariş kaybolmaz:** sipariş gönderilmeden önce telefona yazılır (`mobile/src/queue.ts`).
+  Bağlantı gelince, uygulama öne gelince ve bekleyen varken dakikada bir kendiliğinden gönderilir.
+  Bekleyen sipariş silinemez; çıkış yapılsa da kalır.
+- **Çift sipariş oluşmaz:** benzersiz anahtar sipariş ekranı açılırken bir kez üretilir, her
+  denemede aynısı gider; sunucuda `Order.idempotencyKey` benzersizdir.
+- **Risk:** telefondaki uyarı son indirilen riske henüz gönderilmemiş siparişleri ekler. Bağlayıcı
+  karar sunucudadır: limit aşımı patron onayına düşer, blokeli müşteri gerekçesiyle reddedilir.
+- **Fiyat:** siparişle birlikte gider; eşitleme gecikse de müşteriye söylenen fiyat değişmez.
+- **Güvenlik:** yalnız SATISCI girebilir. Token Android Keystore'da durur (`expo-secure-store`),
+  30 gün geçerlidir; her istekte kullanıcının aktifliği ve oturum sürümü denetlendiği için
+  pasifleştirme ya da parola sıfırlama hemen geçerli olur. Çevrimdışı müşteri verisi telefonda
+  şifrelenmeden saklanır; bu bilinçli bir sınırdır.
+- **Hesap:** `mobile/src/invoice-calc.ts` sunucudaki dosyanın birebir kopyasıdır (Expo proje
+  dışından dosya almadığı için); eşitliği bir test denetler.
+
+```bash
+cd mobile && npm install
+npx expo start                                          # Expo Go ile deneme
+npx tsc --noEmit                                        # tip denetimi
+npx eas-cli build -p android --profile preview          # APK (Expo hesabı gerekir)
+```
+
+Sunucu adresi giriş ekranından girilir; APK'ya gömmek için `mobile/eas.json` → `preview.env` altına
+`EXPO_PUBLIC_API_URL` yazılır (EAS bulutu yerel ortam değişkenini görmez). APK yalnız HTTPS adrese bağlanır.
+
+**Doğrulananlar:** 16 birim testi; gerçek kuyruk kodu ile gerçek sunucuya karşı 18 kontrol (yanıt
+kaybı, eşzamanlı gönderim, pasif kullanıcı, yetki, CSRF). **Yapılmayan:** telefonda/emülatörde
+deneme ve APK derlemesi.
+
 ## Bilinen bağımlılık uyarıları
 
 - `npm audit`, geliştirme zamanı bağımlılığı olan `prisma` CLI'ın (`@prisma/config`
@@ -386,7 +421,7 @@ riski); yalnızca güncellenir.
 | 05 — e-Fatura (UBL-TR) | Tamam: UBL-TR 1.2 XML, GİB resmî XSD'sinden geçerli. Schematron çalıştırılmadı, imza/gönderim kapsam dışı. |
 | 06 — Eski veri aktarımı (KRİTİK) | Tamam: web ekranı + komut satırı, gerekçeli rapor (ekran, CSV, Markdown), tekrar çalıştırılabilir (ikinci çalıştırmada kayıt sayısı değişmediği doğrulandı), 110+ test |
 | 07 — Patron paneli | Tamam: bugünkü satış/tahsilat/sipariş, onay bekleyenler, 14 günlük satış grafiği, 30 günlük nakit girişi tahmini (çek + açık fatura vadeleri), vadesi geçen alacaklar, yaşlandırma, ürün bazında kârlılık. |
-| 08 — Saha satış mobil (Expo) | Planlandı |
+| 08 — Saha satış mobil (Expo) | Kod tamam: çevrimdışı sipariş, tek sefer gönderim, bakiye/risk. APK derlemesi ve cihaz denemesi bekliyor. |
 | 09 — Yapay zekâ asistanı | Planlandı |
 | 10 — Yayın, testler, dokümantasyon | Bu doküman + `npm test` altyapısı sürüyor |
 | Bölüm B — Pazarlama | Planlandı |

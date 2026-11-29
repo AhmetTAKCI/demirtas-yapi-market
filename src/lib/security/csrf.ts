@@ -15,6 +15,11 @@ const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 export function isSameOriginRequest(request: Request): boolean {
   if (!MUTATING_METHODS.has(request.method)) return true;
 
+  // CSRF, tarayıcının çerezi KENDİLİĞİNDEN eklemesine dayanır. Authorization
+  // başlığını tarayıcı kendiliğinden eklemez ve başka site CORS izni olmadan
+  // ekleyemez; bu isteklerde oturum yalnız o başlıktan okunur (session.ts).
+  if (request.headers.has("authorization")) return true;
+
   const origin = request.headers.get("origin");
   // Bazı eski istemciler Origin yerine sadece Referer gönderebilir;
   // ikisi de yoksa isteği reddetmek daha güvenlidir (fail-closed).

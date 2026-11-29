@@ -33,12 +33,16 @@ function getSecretKey() {
   return new TextEncoder().encode(secret);
 }
 
-export async function signSessionToken(payload: SessionPayload): Promise<string> {
+// Mobil oturum uzun sürer: satışçı günlerce çevrimdışı kalabilir. Pasifleştirme ve
+// parola sıfırlama her istekte denetlendiği için token yine anında iptal edilebilir.
+export const MOBILE_SESSION_SECONDS = 30 * 24 * 60 * 60;
+
+export async function signSessionToken(payload: SessionPayload, durationSeconds = SESSION_DURATION_SECONDS): Promise<string> {
   return new SignJWT({ role: payload.role, fullName: payload.fullName, sv: payload.sessionVersion })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(payload.userId)
     .setIssuedAt()
-    .setExpirationTime(`${SESSION_DURATION_SECONDS}s`)
+    .setExpirationTime(`${durationSeconds}s`)
     .sign(getSecretKey());
 }
 

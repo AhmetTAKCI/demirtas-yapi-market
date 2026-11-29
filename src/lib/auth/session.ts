@@ -5,7 +5,7 @@
 // engeller.
 import "server-only";
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { db } from "@/lib/db";
 import {
   SESSION_COOKIE_NAME,
@@ -47,6 +47,11 @@ export async function destroySession(): Promise<void> {
 // durum her istekte veritabanından okunur; token'daki rol KULLANILMAZ.
 // cache(): aynı istekte birden çok çağrı tek sorgu yapar.
 export const getSession = cache(async (): Promise<SessionPayload | null> => {
+  // Mobil uygulama: Authorization: Bearer <token>. Bu başlık varsa çereze HİÇ
+  // bakılmaz; withApi bu isteklerde CSRF kontrolünü atladığı için şart (bkz. csrf.ts).
+  const authorization = (await headers()).get("authorization");
+  if (authorization !== null) return authorization.startsWith("Bearer ") ? sessionFromToken(authorization.slice(7)) : null;
+
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
