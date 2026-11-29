@@ -200,7 +200,7 @@ oluşmaz, mevcut döner (çift tıklama, ağ kopması).
 satırı kilitleyen bir sayaçla aynı işlem içinde alınır: eşzamanlı iki fatura
 aynı numarayı alamaz, işlem geri alınırsa numara da geri alınır (boşluk olmaz).
 
-**Doğrulama.** 29 kontrollük uçtan uca senaryo (gerçek veritabanı, API
+**Doğrulama.** 36 kontrollük uçtan uca senaryo (gerçek veritabanı, API
 üzerinden): limit içi sipariş, idempotency, limit aşımı → patron reddi,
 konkordato blokesi, başka satışçının siparişine erişim, fazla sevkiyat,
 60 + 40 torba kısmi sevkiyat ve stok düşüşü (3.000 + 2.000 kg), karışık KDV'li
@@ -356,7 +356,7 @@ riski); yalnızca güncellenir.
 | 01 — Altyapı, kullanıcılar, güvenlik | Çekirdek tamam (auth, RBAC, audit log, CSRF, giriş ekranı, seed) |
 | 02 — Cari hesaplar | Tamam: cari listesi (arama, süzgeç, "vadesi geçenler tek tık"), cari kartı ekleme/düzenleme, hareketler ve PDF ekstre, yaşlandırma raporu, risk limiti hesabı, TCMB'den otomatik EUR kuru ve kur farkı. Risk aşımında sipariş onay akışının kendisi Modül 04'te. |
 | 03 — Stok ve depolar | Tamam: depo bazında bakiye, geçmiş tarihli stok görünümü, mal girişi, depolar arası transfer, sayım düzeltmesi, kritik stok uyarısı, ürün kartı, hareket geçmişi. Negatif stok engelli (Serializable işlem). |
-| 04 — Sipariş→İrsaliye→Fatura→Tahsilat (KRİTİK) | Tamam: sipariş (canlı tutar, risk uyarısı, idempotency), patron risk onayı, kısmi sevkiyat ve stok düşüşü, irsaliyeden fatura ve cari borçlandırma, KDV dökümü, 4 tahsilat şekli, çek portföyü ve karşılıksız çek. 29 kontrollük uçtan uca senaryo ve eşzamanlılık testi geçti. |
+| 04 — Sipariş→İrsaliye→Fatura→Tahsilat (KRİTİK) | Tamam: sipariş (canlı tutar, risk uyarısı, idempotency), patron risk onayı, kısmi sevkiyat ve stok düşüşü, irsaliyeden fatura ve cari borçlandırma, KDV dökümü, 4 tahsilat şekli, çek portföyü ve karşılıksız çek. 36 kontrollük uçtan uca senaryo ve eşzamanlılık testi geçti. |
 | 05 — e-Fatura (UBL-TR) | Planlandı |
 | 06 — Eski veri aktarımı (KRİTİK) | Tamam: web ekranı + komut satırı, gerekçeli rapor (ekran, CSV, Markdown), tekrar çalıştırılabilir (ikinci çalıştırmada kayıt sayısı değişmediği doğrulandı), 110+ test |
 | 07 — Patron paneli | Tamam: bugünkü satış/tahsilat/sipariş, onay bekleyenler, 14 günlük satış grafiği, 30 günlük nakit girişi tahmini (çek + açık fatura vadeleri), vadesi geçen alacaklar, yaşlandırma, ürün bazında kârlılık. |

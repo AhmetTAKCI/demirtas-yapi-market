@@ -140,3 +140,26 @@ export function gibDocumentNumber(series: string, year: number, sequence: number
 export function orderNumber(year: number, sequence: number): string {
   return `SP${year}-${String(sequence).padStart(6, "0")}`;
 }
+
+// ---------------------------------------------------------------------------
+// Risk: henüz faturalanmamış sipariş tutarı
+// ---------------------------------------------------------------------------
+
+/**
+ * Bir sipariş satırının risk limitine giren, HENÜZ FATURALANMAMIŞ tutarı (KDV
+ * dahil, satır ve genel iskonto düşülmüş). Sevk edilmiş olması fark etmez:
+ * cari ancak faturada borçlanır. Böylece bir tutar her an ya burada ya da cari
+ * bakiyesindedir; ikisinin arasında kaybolmaz.
+ */
+export function uninvoicedAmount(line: {
+  quantity: Decimal.Value;
+  invoicedQuantity: Decimal.Value;
+  unitPrice: Decimal.Value;
+  lineDiscountPercent: Decimal.Value;
+  vatRate: number;
+  generalDiscountPercent: Decimal.Value;
+}): Decimal {
+  const remaining = new Decimal(line.quantity).minus(line.invoicedQuantity);
+  if (remaining.lte(0)) return new Decimal(0);
+  return calculateInvoiceLine({ ...line, quantity: remaining }, line.generalDiscountPercent).lineTotal;
+}

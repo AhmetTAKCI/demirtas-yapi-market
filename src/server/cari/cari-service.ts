@@ -10,7 +10,7 @@ import { db } from "@/lib/db";
 import { BusinessRuleError } from "@/lib/errors";
 import type { PartyType, Prisma } from "@/generated/prisma/client";
 import { buildAgingReport, AGING_BUCKET_KEYS, type AgingReport } from "@/server/calc/aging";
-import { calculateInvoiceLine } from "@/server/calc/invoice-calc";
+import { uninvoicedAmount } from "@/server/calc/order-calc";
 import {
   balanceOf,
   buildStatement,
@@ -56,7 +56,8 @@ export async function loadLedgers(partyIds?: string[]): Promise<Map<string, Ledg
 
 /**
  * Henüz faturalanmamış açık siparişlerin KDV dahil toplamı (risk hesabına girer).
- * Kalan miktar = sipariş miktarı − sevk edilen miktar.
+ * Kalan miktar = sipariş − FATURALANAN (sevk edilen değil: cari ancak faturada borçlanır,
+ * irsaliye ile fatura arasındaki mal hesaptan düşerse risk limiti delinir).
  */
 export async function openOrdersTotals(
   partyIds?: string[],
@@ -67,31 +68,35 @@ export async function openOrdersTotals(
   const items = await client.orderItem.findMany({
     where: {
       order: {
-        status: { in: ["PENDING_RISK_APPROVAL", "APPROVED", "PARTIALLY_SHIPPED"] },
+        // FULLY_SHIPPED da dahil: sevk edilmiş ama faturası kesilmemiş mal hâlâ risktir.
+        OR: [
+          { status: { in: ["PENDING_RISK_APPROVAL", "APPROVED", "PARTIALLY_SHIPPED"] } },
+          { status: "FULLY_SHIPPED", dispatchNotes: { some: { invoice: null } } },
+        ],
         ...(partyIds ? { partyId: { in: partyIds } } : {}),
       },
     },
     select: {
       quantity: true,
-      shippedQuantity: true,
       unitPrice: true,
       lineDiscountPercent: true,
       vatRate: true,
-      order: { select: { partyId: true } },
+      invoiceLines: { select: { quantity: true } },
+      order: { select: { partyId: true, generalDiscountPercent: true } },
     },
   });
   const totals = new Map<string, Decimal>();
   for (const item of items) {
-    const remaining = new Decimal(item.quantity.toString()).minus(item.shippedQuantity.toString());
-    if (remaining.lte(0)) continue;
-    const line = calculateInvoiceLine({
-      quantity: remaining,
+    const amount = uninvoicedAmount({
+      quantity: item.quantity.toString(),
+      invoicedQuantity: item.invoiceLines.reduce((s, l) => s.plus(l.quantity.toString()), new Decimal(0)),
       unitPrice: item.unitPrice.toString(),
       lineDiscountPercent: item.lineDiscountPercent.toString(),
       vatRate: item.vatRate,
+      generalDiscountPercent: item.order.generalDiscountPercent.toString(),
     });
     const partyId = item.order.partyId;
-    totals.set(partyId, (totals.get(partyId) ?? new Decimal(0)).plus(line.lineTotal));
+    totals.set(partyId, (totals.get(partyId) ?? new Decimal(0)).plus(amount));
   }
   return totals;
 }

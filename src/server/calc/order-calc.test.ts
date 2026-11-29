@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import Decimal from "decimal.js";
-import { addDays, draftInvoice, gibDocumentNumber, orderNumber, planDispatch, type PricedLine } from "./order-calc";
+import { addDays, draftInvoice, gibDocumentNumber, orderNumber, planDispatch, uninvoicedAmount, type PricedLine } from "./order-calc";
 
 const cimento = { id: "oi-cimento", label: "Çimento 50 kg", quantity: 100, shippedQuantity: 0 };
 const demir = { id: "oi-demir", label: "İnşaat Demiri Ø8", quantity: 2500, shippedQuantity: 0 };
@@ -104,5 +104,19 @@ describe("tarih ve belge numarası", () => {
 
   it("sipariş numarası üretir", () => {
     expect(orderNumber(2026, 42)).toBe("SP2026-000042");
+  });
+});
+
+describe("uninvoicedAmount — risk limitine giren açık sipariş", () => {
+  const line = { quantity: 100, unitPrice: "310.03", lineDiscountPercent: 10, vatRate: 20, generalDiscountPercent: 5 };
+
+  it("genel iskontoyu da düşer (faturada çıkacak tutarla aynı)", () => {
+    const invoice = draftInvoice([{ ...line, orderItemId: "a", productId: "p" }], 5).totals.grandTotal;
+    expect(uninvoicedAmount({ ...line, invoicedQuantity: 0 }).eq(invoice)).toBe(true);
+  });
+
+  it("60'ı faturalanan 100 torbanın yalnız 40'ı açık sayılır; tamamı faturalanınca 0", () => {
+    expect(uninvoicedAmount({ ...line, invoicedQuantity: 60 }).toFixed(2)).toBe("12723.64");
+    expect(uninvoicedAmount({ ...line, invoicedQuantity: 100 }).toNumber()).toBe(0);
   });
 });
