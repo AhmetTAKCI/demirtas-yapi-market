@@ -447,7 +447,7 @@ Vercel (HTTPS, Frankfurt) + Neon PostgreSQL, ikisi de ücretsiz plan. Ayar: `ver
 | 06 — Eski veri aktarımı (KRİTİK) | Tamam: web ekranı + komut satırı, gerekçeli rapor (ekran, CSV, Markdown), tekrar çalıştırılabilir (ikinci çalıştırmada kayıt sayısı değişmediği doğrulandı), 110+ test |
 | 07 — Patron paneli | Tamam: bugünkü satış/tahsilat/sipariş, onay bekleyenler, 14 günlük satış grafiği, 30 günlük nakit girişi tahmini (çek + açık fatura vadeleri), vadesi geçen alacaklar, yaşlandırma, ürün bazında kârlılık. |
 | 08 — Saha satış mobil (Expo) | Kod tamam: çevrimdışı sipariş, tek sefer gönderim, bakiye/risk. APK derlendi; cihaz denemesi bekliyor. |
-| 09 — Yapay zekâ asistanı | Kod tamam: 12 okuma aracı, veritabanı seviyesinde salt okunur, kaynak tablolu yanıt. Sahte modelle test edildi; gerçek anahtarla deneme bekliyor. |
+| 09 — Yapay zekâ asistanı | Kod tamam: 12 okuma aracı, veritabanı seviyesinde salt okunur, kaynak tablolu yanıt. Canlıda gerçek Gemini anahtarıyla denendi. |
 | 10 — Yayın, testler, dokümantasyon | Canlıda (HTTPS, Vercel + Neon): 788/810 satır aktarıldı, ikinci çalıştırmada 0 yeni kayıt; dört rolün sayfa erişimi canlıda doğrulandı. 211 birim testi. |
 | Bölüm B — Pazarlama | Planlandı |
 

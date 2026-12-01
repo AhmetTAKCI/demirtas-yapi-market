@@ -138,10 +138,10 @@ export const TOOLS: Record<string, Tool> = {
     const orders = await db.order.findMany({ where: { status: "PENDING_RISK_APPROVAL" }, include: { items: true, party: { select: { name: true } }, salesperson: { select: { fullName: true } } }, orderBy: { createdAt: "asc" }, take: 50 });
     return { baslik: "Onay bekleyen siparişler", satirlar: orders.map((o) => ({ no: o.number, musteri: o.party.name, satisci: o.salesperson.fullName, tutar_tl: tl(orderTotal(o).grandTotal) })) };
   }),
-  stok_durumu: tool("Ürün stokları (temel birim). urun: arama; sadece_kritik: kritik seviyenin altındakiler.", z.object({ urun: z.string().max(60).optional(), sadece_kritik: z.boolean().default(false), limit }), async (a) => {
+  stok_durumu: tool("Ürün stokları (temel birim). urun: arama; sadece_kritik: kritik seviyenin altındakiler.", z.object({ urun: z.string().max(60).optional(), sadece_kritik: z.boolean().default(false), limit: limit.default(30) }), async (a) => {
     const needle = fold(a.urun ?? "");
     const rows = (await getStockOverview()).filter((r) => fold(`${r.code} ${r.name}`).includes(needle) && (!a.sadece_kritik || r.isCritical));
-    return { baslik: "Stok durumu", satirlar: rows.slice(0, a.limit).map((r) => ({ kod: r.code, urun: r.name, miktar: r.total, birim: r.baseUnit.toLowerCase(), kritik: r.isCritical ? "evet" : "hayır" })), not: `${rows.length} ürün bulundu.` };
+    return { baslik: "Stok durumu", satirlar: rows.slice(0, a.limit).map((r) => ({ kod: r.code, urun: r.name, miktar: r.total, birim: r.baseUnit.toLowerCase(), kritik: r.isCritical ? "evet" : "hayır" })), not: rows.length > a.limit ? `Toplam ${rows.length} ürün bulundu, yalnız ilk ${a.limit} tanesi listelendi.` : `${rows.length} ürün bulundu.` };
   }),
   nakit_tahmini: tool("Önümüzdeki 30 günde kasaya girmesi beklenen para (açık alacak vadeleri ve çekler).", z.object({}), async () => {
     const f = await getCashForecast(istanbulToday());
