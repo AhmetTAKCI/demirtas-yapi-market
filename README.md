@@ -358,8 +358,9 @@ Sunucu adresi giriş ekranından girilir; APK'ya gömmek için `mobile/eas.json`
 `EXPO_PUBLIC_API_URL` yazılır (EAS bulutu yerel ortam değişkenini görmez). APK yalnız HTTPS adrese bağlanır.
 
 **Doğrulananlar:** 16 birim testi; gerçek kuyruk kodu ile gerçek sunucuya karşı 18 kontrol (yanıt
-kaybı, eşzamanlı gönderim, pasif kullanıcı, yetki, CSRF). **Yapılmayan:** telefonda/emülatörde
-deneme ve APK derlemesi.
+kaybı, eşzamanlı gönderim, pasif kullanıcı, yetki, CSRF). **Yapılmayan:** telefonda/emülatörde deneme.
+
+**APK:** https://expo.dev/artifacts/eas/V-6lkQTt1m56SOfCJ8R6I6Tj6LP0zV9N7ttLW-gq7Yc.apk (canlı sunucuya bağlı)
 
 ### Yapay zekâ asistanı (Modül 09, `/asistan`, yalnız patron)
 
@@ -445,7 +446,7 @@ Vercel (HTTPS, Frankfurt) + Neon PostgreSQL, ikisi de ücretsiz plan. Ayar: `ver
 | 05 — e-Fatura (UBL-TR) | Tamam: UBL-TR 1.2 XML, GİB resmî XSD'sinden geçerli. Schematron çalıştırılmadı, imza/gönderim kapsam dışı. |
 | 06 — Eski veri aktarımı (KRİTİK) | Tamam: web ekranı + komut satırı, gerekçeli rapor (ekran, CSV, Markdown), tekrar çalıştırılabilir (ikinci çalıştırmada kayıt sayısı değişmediği doğrulandı), 110+ test |
 | 07 — Patron paneli | Tamam: bugünkü satış/tahsilat/sipariş, onay bekleyenler, 14 günlük satış grafiği, 30 günlük nakit girişi tahmini (çek + açık fatura vadeleri), vadesi geçen alacaklar, yaşlandırma, ürün bazında kârlılık. |
-| 08 — Saha satış mobil (Expo) | Kod tamam: çevrimdışı sipariş, tek sefer gönderim, bakiye/risk. APK derlemesi ve cihaz denemesi bekliyor. |
+| 08 — Saha satış mobil (Expo) | Kod tamam: çevrimdışı sipariş, tek sefer gönderim, bakiye/risk. APK derlendi; cihaz denemesi bekliyor. |
 | 09 — Yapay zekâ asistanı | Kod tamam: 12 okuma aracı, veritabanı seviyesinde salt okunur, kaynak tablolu yanıt. Sahte modelle test edildi; gerçek anahtarla deneme bekliyor. |
 | 10 — Yayın, testler, dokümantasyon | Canlıda (HTTPS, Vercel + Neon): 788/810 satır aktarıldı, ikinci çalıştırmada 0 yeni kayıt; dört rolün sayfa erişimi canlıda doğrulandı. 211 birim testi. |
 | Bölüm B — Pazarlama | Planlandı |
