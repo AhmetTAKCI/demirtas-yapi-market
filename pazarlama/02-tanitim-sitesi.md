@@ -16,6 +16,8 @@ Kararlar: ana sorgu sektörel, çünkü "cari takip programı" aramalarının ç
 Başlık ve açıklama, canonical, Open Graph, `SoftwareApplication` + `FAQPage` yapılandırılmış verisi, görsel alt metinleri, robots.txt, sitemap.xml, mobil uyum.
 
 ## Ölçüm
+**Eksik:** GA4 ve Meta Pixel kodu ile dönüşüm olayları hazır ve sahte kimlikle denendi; gerçek hesap kimlikleri girilmedi, şu an veri toplanmıyor. Yapılacak: `site/config.js`'ye iki kimlik yazmak, GA4'te `generate_lead`'i anahtar etkinlik yapmak, canlıda doğrulamak.
+
 - **GA4:** `generate_lead` (demo talebi, GA4'te anahtar etkinlik yapılır), `demo_form_start`.
 - **Meta Pixel:** `PageView`, `Lead`.
 - Dönüşüm, düğmeye basınca değil **sunucu yeni talebi kaydedince** gönderilir. Aynı telefon 24 saat içinde tekrar gönderirse dönüşüm sayılmaz.

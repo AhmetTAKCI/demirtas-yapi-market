@@ -426,6 +426,7 @@ talebi kaydedince gönderilir.
 
 ## Bilinen eksikler (bilinçli kapsam dışı)
 
+- **GA4 ve Meta Pixel:** kod hazır, gerçek hesap kimlikleri girilmedi (`site/config.js`); veri toplanmıyor.
 - **Alış tarafı:** tedarikçiden alış faturası ve tedarikçiye ödeme ekranları
   yok; mal girişi stok ekranından yapılır. Brif yalnızca satış akışını istiyor.
 - **Fatura iptali / iade faturası** yok. Hatalı fatura için iade faturası akışı gerekir.
