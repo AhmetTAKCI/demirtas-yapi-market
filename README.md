@@ -386,6 +386,14 @@ Adres: https://demirtas-yapi-market-tau.vercel.app
 Vercel (HTTPS, Frankfurt) + Neon PostgreSQL, ikisi de ücretsiz plan. Ayar: `vercel.json`
 (derlemede `prisma migrate deploy`, hafta içi günlük TCMB kuru görevi).
 
+### Tanıtım sitesi (Bölüm B, `site/`)
+
+Ayrı Vercel projesi, derlemesiz HTML. Form `/api/demo` üzerinden ana uygulamadaki
+`/api/demo-requests` ucuna yönlenir ve `DemoRequest` tablosuna yazılır (ücretsiz planda ikinci
+veritabanı açmamak için; ERP verisiyle ilişkisi yoktur). GA4 ve Meta Pixel kimlikleri `site/config.js`
+içindedir, ziyaretçi onayından sonra yüklenir. Dönüşüm (`generate_lead` / `Lead`) yalnız sunucu yeni
+talebi kaydedince gönderilir.
+
 ## Bilinen bağımlılık uyarıları
 
 - `npm audit`, geliştirme zamanı bağımlılığı olan `prisma` CLI'ın (`@prisma/config`
@@ -449,7 +457,7 @@ Vercel (HTTPS, Frankfurt) + Neon PostgreSQL, ikisi de ücretsiz plan. Ayar: `ver
 | 08 — Saha satış mobil (Expo) | Kod tamam: çevrimdışı sipariş, tek sefer gönderim, bakiye/risk. APK derlendi; cihaz denemesi bekliyor. |
 | 09 — Yapay zekâ asistanı | Kod tamam: 12 okuma aracı, veritabanı seviyesinde salt okunur, kaynak tablolu yanıt. Canlıda gerçek Gemini anahtarıyla denendi. |
 | 10 — Yayın, testler, dokümantasyon | Canlıda (HTTPS, Vercel + Neon): 788/810 satır aktarıldı, ikinci çalıştırmada 0 yeni kayıt; dört rolün sayfa erişimi canlıda doğrulandı. 211 birim testi. |
-| Bölüm B — Pazarlama | Planlandı |
+| Bölüm B — Pazarlama | Tamam: `pazarlama/` (rakip analizi, Google Ads, Meta/LinkedIn, takvim, tasarımlar, carousel, video, broşür, e-posta, hedefler) ve tanıtım sitesi https://yapidefter.vercel.app (`site/`). |
 
 Güncel saat bazlı plan ve ilerleme işaretleme için `docs/roadmap.html`
 dosyasını bir tarayıcıda açın.
@@ -457,5 +465,4 @@ dosyasını bir tarayıcıda açın.
 ## Yapay zekâ kullanımı
 
 Bu projede kod yazımı Claude Code (Anthropic) ile birlikte yürütülmüştür.
-Hangi aracın hangi iş için kullanıldığına dair ayrıntılı beyan, teslimdeki
-ayrı "Yapay zekâ beyanı" dokümanında yer alacaktır.
+Ayrıntılı beyan: [docs/yapay-zeka-beyani.md](docs/yapay-zeka-beyani.md).

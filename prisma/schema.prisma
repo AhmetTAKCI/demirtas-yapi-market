@@ -696,3 +696,20 @@ model LoginAttempt {
 
   @@index([email, createdAt])
 }
+
+// Tanıtım sitesindeki (site/) demo talep formu kayıtları — Bölüm B. ERP
+// verisiyle ilişkisi yoktur; ücretsiz planda ikinci veritabanı açmamak için burada.
+model DemoRequest {
+  id        String   @id @default(cuid())
+  fullName  String
+  company   String
+  phone     String
+  email     String?
+  city      String
+  note      String?
+  source    String? // reklam kaynağı (utm_source / utm_campaign)
+  consentAt DateTime // KVKK onayının alındığı an
+  createdAt DateTime @default(now())
+
+  @@index([phone, createdAt])
+}
