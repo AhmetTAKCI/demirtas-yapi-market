@@ -6,6 +6,7 @@ import { LogoutButton } from "./logout-button";
 
 const NAV_ITEMS = [
   { href: "/panel", label: "Panel" },
+  { href: "/asistan", label: "Asistan" },
   { href: "/siparisler", label: "Siparişler" },
   { href: "/cari", label: "Cari" },
   { href: "/faturalar", label: "Faturalar" },

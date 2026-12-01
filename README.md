@@ -361,6 +361,28 @@ Sunucu adresi giriş ekranından girilir; APK'ya gömmek için `mobile/eas.json`
 kaybı, eşzamanlı gönderim, pasif kullanıcı, yetki, CSRF). **Yapılmayan:** telefonda/emülatörde
 deneme ve APK derlemesi.
 
+### Yapay zekâ asistanı (Modül 09, `/asistan`, yalnız patron)
+
+Akış: soru → model, tanımlı 12 okuma aracından birini seçer → sunucu kesin veriyi hesaplar → model Türkçe yanıtlar.
+
+- **Her koşulda salt okunur:** araçlar PostgreSQL `READ ONLY` işleminde çalışır
+  (`runReadOnly`, `src/lib/db.ts`). Yazma girişimini veritabanı reddeder; model SQL yazamaz.
+  Asistan isteği hiçbir kayıt oluşturmaz.
+- **Rakamı model hesaplamaz:** toplam, oran ve dönem karşılaştırması sunucuda Decimal ile yapılır;
+  yanıtın altında dayandığı tablo gösterilir.
+- **"Geçen haftaya göre":** bu haftanın geçen günleri, önceki haftanın aynı günleriyle kıyaslanır;
+  önceki haftanın tamamı da verilir. Satış, faturalanmış ve KDV hariç tutardır.
+- **"Bu ay en çok borcu olan":** bugünkü bakiye olarak yorumlanır.
+- **Anahtar:** `AI_ASSISTANT_API_KEY` (ücretsiz Gemini veya Groq; türü anahtardan anlaşılır).
+  `AI_ASSISTANT_MODEL` ve `AI_ASSISTANT_BASE_URL` ile değiştirilebilir.
+- **Gizlilik sınırı:** sorulan konudaki müşteri adları ve tutarlar LLM sağlayıcısına gider. Gerçek
+  kullanımda veriyi eğitimde kullanmayan ücretli bir plan gerekir.
+
+### Canlı yayın (Modül 10)
+
+Vercel (HTTPS, Frankfurt) + Neon PostgreSQL, ikisi de ücretsiz plan. Ayar: `vercel.json`
+(derlemede `prisma migrate deploy`, hafta içi günlük TCMB kuru görevi).
+
 ## Bilinen bağımlılık uyarıları
 
 - `npm audit`, geliştirme zamanı bağımlılığı olan `prisma` CLI'ın (`@prisma/config`
@@ -422,7 +444,7 @@ deneme ve APK derlemesi.
 | 06 — Eski veri aktarımı (KRİTİK) | Tamam: web ekranı + komut satırı, gerekçeli rapor (ekran, CSV, Markdown), tekrar çalıştırılabilir (ikinci çalıştırmada kayıt sayısı değişmediği doğrulandı), 110+ test |
 | 07 — Patron paneli | Tamam: bugünkü satış/tahsilat/sipariş, onay bekleyenler, 14 günlük satış grafiği, 30 günlük nakit girişi tahmini (çek + açık fatura vadeleri), vadesi geçen alacaklar, yaşlandırma, ürün bazında kârlılık. |
 | 08 — Saha satış mobil (Expo) | Kod tamam: çevrimdışı sipariş, tek sefer gönderim, bakiye/risk. APK derlemesi ve cihaz denemesi bekliyor. |
-| 09 — Yapay zekâ asistanı | Planlandı |
+| 09 — Yapay zekâ asistanı | Kod tamam: 12 okuma aracı, veritabanı seviyesinde salt okunur, kaynak tablolu yanıt. Sahte modelle test edildi; gerçek anahtarla deneme bekliyor. |
 | 10 — Yayın, testler, dokümantasyon | Bu doküman + `npm test` altyapısı sürüyor |
 | Bölüm B — Pazarlama | Planlandı |
 

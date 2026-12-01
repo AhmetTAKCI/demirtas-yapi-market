@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["fra1"],
+  "buildCommand": "prisma migrate deploy && next build",
+  "crons": [{ "path": "/api/cron/exchange-rates", "schedule": "0 13 * * 1-5" }]
+}
