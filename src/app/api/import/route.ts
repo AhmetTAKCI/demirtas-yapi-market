@@ -7,6 +7,9 @@ import { db } from "@/lib/db";
 import { BusinessRuleError } from "@/lib/errors";
 import { runLegacyImport } from "@/server/import/apply";
 
+// Canlıda (Vercel) ~800 satırlık aktarım birkaç saniyeden uzun sürebilir.
+export const maxDuration = 300;
+
 // Gerçek dosya ~90 KB. Sınır, sıkıştırılmış "zip bombası" gibi aşırı büyük
 // yüklemelerin sunucuyu meşgul etmesini önler.
 const MAX_BYTES = 5 * 1024 * 1024;

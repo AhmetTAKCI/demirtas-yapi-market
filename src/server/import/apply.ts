@@ -227,7 +227,7 @@ export async function runLegacyImport(
       return result;
     },
     // ~800 satır tek işlemde yazılıyor; Prisma'nın 5 sn'lik varsayılanı yetmez.
-    { timeout: 120_000, maxWait: 10_000 },
+    { timeout: 280_000, maxWait: 10_000 },
   );
 
   await db.auditLog.create({
