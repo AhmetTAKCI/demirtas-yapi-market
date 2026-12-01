@@ -19,6 +19,12 @@
     },
     "plugins": [
       "expo-secure-store"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "189896f5-c466-4fb3-a487-01711580c012"
+      }
+    },
+    "owner": "ahmettakci"
   }
 }

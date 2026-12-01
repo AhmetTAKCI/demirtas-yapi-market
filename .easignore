@@ -1,0 +1,6 @@
+# EAS yalnız mobil uygulamayı yükler; müşteri verisi, .env ve sunucu kodu Expo sunucusuna gitmez.
+/*
+!/mobile
+/mobile/node_modules
+/mobile/.expo
+.env*
